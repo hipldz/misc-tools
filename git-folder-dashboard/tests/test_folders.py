@@ -2,7 +2,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from git_dashboard.services.folders import WindowsFolderDialog
+from dashboard.services.folders import WindowsFolderDialog
 
 
 @unittest.skipUnless(os.name == "nt", "Windows Common Item Dialog")

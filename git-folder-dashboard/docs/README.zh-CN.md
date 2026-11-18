@@ -18,7 +18,7 @@
 
 ## 启动
 
-系统需要安装 Git 并加入 `PATH`。本轮开发与 Windows 打包使用 Python 3.12 验证。源码保持 Python 3.6 语法；旧环境可使用 `requirements-legacy.txt` 固定依赖，本轮未实测旧解释器运行。
+使用 Python 3.12 或更新版本，并安装 Git、加入 `PATH`。开发与 Windows 打包使用 Python 3.12 验证。
 
 ```powershell
 python -m venv .venv
@@ -33,22 +33,32 @@ python -m venv .venv
 python app.py --default-path D:\Workspace\Git --sync-interval 300 --git-proxy http://127.0.0.1:7890
 
 # 子路径部署与登录
-python app.py --base-path /git --authorize admin:change-me --no-browser
+python app.py --base-path /git --authorize admin:change-me --no-open
 ```
 
 | 参数 | 默认值 | 作用 |
 | --- | --- | --- |
 | `--host` | `127.0.0.1` | 监听地址 |
-| `--port` | `8765` | 端口 |
+| `--port` | `8765` | 端口，范围 1–65535 |
 | `--default-path` | 空 | 默认工作区父目录 |
 | `--sync-interval` | `0` | 全工作区定时抓取秒数，`0` 关闭 |
 | `--fetch-workers` | `3` | 检查与抓取并发数，范围 1–8 |
 | `--git-proxy` | 空 | Git HTTP 代理 |
 | `--base-path` | 空 | 例如 `/git` 的 URL 前缀 |
 | `--authorize` | 关闭 | `用户名:密码` 形式的 Basic Auth |
-| `--no-browser` | `false` | 不自动打开浏览器，可传 `true/false` |
+| `--no-open` | `false` | 不自动打开浏览器 |
+| `-h`、`--help` | — | 显示命令行帮助后退出 |
+| `-V`、`--version` | — | 显示版本号后退出 |
 
-保留 `--defaut-path`、`--no-brower` 旧别名。全工作区定期抓取由启动参数控制。首次加载、手动抓取不受定时开关影响。Fetch 更新远端引用，不执行 pull 或修改工作区；拉取采用 `--ff-only`。
+启动时默认打开浏览器，加 `--no-open` 即可关闭。这个开关不接收参数值；选项使用 `--help` 中列出的完整名称。
+
+```powershell
+python app.py --no-open
+python app.py --help
+python app.py --version
+```
+
+全工作区定期抓取由启动参数控制。首次加载、手动抓取不受定时开关影响。Fetch 更新远端引用，不执行 pull 或修改工作区；拉取采用 `--ff-only`。
 
 目录选择器在服务端机器打开。Windows 使用系统原生目录对话框，不依赖 Tk；Linux/macOS 使用 Tk。远程或无桌面环境请直接输入服务端路径；Linux 可能需要安装 `python3-tk`。EXE 也需要系统 Git。对外部署 Basic Auth 时应配置 HTTPS，默认只监听本机。
 
@@ -62,7 +72,7 @@ python app.py --base-path /git --authorize admin:change-me --no-browser
 .\.venv\Scripts\python.exe scripts/build.py
 ```
 
-也提供 `scripts/build.ps1` 便捷入口。构建先执行后端回归测试，然后根据 `packaging/git-folder-dashboard.spec` 打出单文件 EXE，自动包含 `static/` 与 `templates/`。
+也提供 `scripts/build.ps1` 便捷入口。构建先执行后端回归测试，然后根据 `scripts/git-folder-dashboard.spec` 打出单文件 EXE，自动包含应用包内的静态资源与页面模板。
 
 ```text
 dist/
@@ -71,7 +81,7 @@ dist/
   SHA256SUMS.txt
 ```
 
-构建中间文件放在 `build/pyinstaller/`，浏览器截图放在 `build/verification/`，这些目录均不提交。EXE 可从任意工作目录启动，无需旁放源码或静态资源。旧 Python 环境只作为源码运行目标，打包请使用现代 Python。
+构建中间文件放在 `build/pyinstaller/`，浏览器截图放在 `build/verification/`，这些目录均不提交。EXE 可从任意工作目录启动，无需旁放源码或静态资源。
 
 ## 命令行快照
 
@@ -84,7 +94,29 @@ python app.py --import ./ ./changes.zip --force
 
 ## 目录约定
 
-应用代码在 `git_dashboard/`，Git、快照、工作区和后台任务分别在 `services/`。前端按 `templates/`、`static/css/`、`static/js/`、`static/icons/` 放置；`scripts/` 只放工程脚本，`packaging/` 只放打包配置，`tests/` 放临时仓库回归验证，`docs/` 放文档。
+项目目录和可执行文件叫 `git-folder-dashboard`，内部应用包简写为 `dashboard/`。应用代码、页面模板和静态资源集中在应用包内：
+
+```text
+git-folder-dashboard/
+├── app.py                     启动入口
+├── dashboard/                 应用包
+│   ├── cli.py                 命令行参数
+│   ├── web.py                 Flask 应用与服务启动
+│   ├── api.py                 HTTP 接口
+│   ├── http.py                请求与响应辅助
+│   ├── runtime.py             资源定位与 URL 前缀
+│   ├── services/              Git、目录选择、快照、工作区与后台任务
+│   ├── templates/             页面模板
+│   └── static/                css/、js/、icons/
+├── scripts/                   构建脚本与 PyInstaller 配置
+├── tests/                     后端、前端状态与浏览器验证
+├── docs/                      使用与开发文档
+├── requirements*.txt          运行、构建和开发依赖
+├── build/                     本地构建缓存与验证截图，不提交
+└── dist/                      本地发布产物，不提交
+```
+
+`scripts/` 只放构建工具，文档统一放在 `docs/`。源码运行与打包使用同一套应用代码和资源。
 
 [工程结构与接口](architecture.md) · [开发和发布验证](development.md)
 

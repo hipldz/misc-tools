@@ -5,7 +5,10 @@ import sys
 project = Path(SPECPATH).parent
 analysis = Analysis(
     [str(project / "app.py")], pathex=[str(project)],
-    binaries=[], datas=[(str(project / "static"), "static"), (str(project / "templates"), "templates")],
+    binaries=[], datas=[
+        (str(project / "dashboard" / "static"), "dashboard/static"),
+        (str(project / "dashboard" / "templates"), "dashboard/templates"),
+    ],
     hiddenimports=[], hookspath=[], hooksconfig={}, runtime_hooks=[],
     excludes=["playwright", "pytest", "unittest"] + (["tkinter", "_tkinter"] if sys.platform == "win32" else []), noarchive=False,
 )

@@ -9,8 +9,9 @@ from pathlib import Path
 from typing import Optional, Sequence
 from zipfile import ZipFile
 
-from .git_service import run_git
-from .snapshot_service import export_working_tree_snapshot, import_working_tree_snapshot
+from . import __version__
+from .services.git import run_git
+from .services.snapshots import export_working_tree_snapshot, import_working_tree_snapshot
 
 
 class SnapshotInputError(Exception):
@@ -19,15 +20,6 @@ class SnapshotInputError(Exception):
 
 class SnapshotWriteError(Exception):
     """Raised when the generated snapshot cannot be written."""
-
-
-def parse_bool(value: str) -> bool:
-    normalized = value.strip().lower()
-    if normalized in {"1", "true", "yes", "y", "on"}:
-        return True
-    if normalized in {"0", "false", "no", "n", "off"}:
-        return False
-    raise argparse.ArgumentTypeError("Invalid boolean value: {0}".format(value))
 
 
 def parse_authorization(value: str):
@@ -41,8 +33,10 @@ def parse_authorization(value: str):
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Run the Git Folder Dashboard web server or transfer a repository snapshot."
+        description="Run the Git Folder Dashboard web server or transfer a repository snapshot.",
+        allow_abbrev=False,
     )
+    parser.add_argument("-V", "--version", action="version", version="%(prog)s " + __version__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument(
         "--export",
@@ -72,10 +66,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Allow export overwrite or confirm an import.",
     )
     parser.add_argument("--host", default="127.0.0.1", help="Host address to bind. Default: 127.0.0.1")
-    parser.add_argument("--port", type=int, default=8765, help="Port to bind. Default: 8765")
+    parser.add_argument("--port", type=int, default=8765, metavar="PORT",
+                        help="Port to bind (1-65535). Default: 8765")
+    parser.add_argument("--sync-interval", type=int, default=0,
+                        help="Workspace fetch interval in seconds; 0 disables periodic fetch.")
+    parser.add_argument("--git-proxy", default="",
+                        help="Optional HTTP proxy used by Git network commands.")
+    parser.add_argument("--fetch-workers", type=int, default=3,
+                        help="Maximum concurrent workspace checks/fetches (1-8). Default: 3")
     parser.add_argument(
         "--default-path",
-        "--defaut-path",
         dest="default_path",
         default="",
         help="Default workspace path shown in the UI.",
@@ -94,20 +94,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="Require HTTP Basic authentication for every page, static asset, and API request.",
     )
     parser.add_argument(
-        "--no-browser",
-        "--no-brower",
-        dest="no_browser",
-        nargs="?",
-        const="true",
-        default="false",
-        type=parse_bool,
-        help="Disable auto-opening the browser. Supports true/false.",
+        "--no-open",
+        action="store_true",
+        help="Do not open the browser on startup.",
     )
     return parser
 
 
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
-    return build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if not 1 <= args.port <= 65535:
+        parser.error("--port must be between 1 and 65535")
+    if args.sync_interval < 0:
+        parser.error("--sync-interval must be 0 or greater")
+    if not 1 <= args.fetch_workers <= 8:
+        parser.error("--fetch-workers must be between 1 and 8")
+    return args
 
 
 def _absolute_path(value: str) -> Path:
@@ -272,7 +275,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print("Error: --output and --force require --export or --import.", file=sys.stderr)
         return 2
 
-    from .webapp import serve
+    from .web import serve
 
     serve(args)
     return 0

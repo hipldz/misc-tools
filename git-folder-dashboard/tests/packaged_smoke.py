@@ -14,6 +14,7 @@ from urllib.request import Request, build_opener, ProxyHandler
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+from dashboard import __version__
 from tests.helpers import repository, cleanup_fixture
 
 
@@ -24,6 +25,8 @@ def main():
     temporary = tempfile.mkdtemp(prefix="gfd-packaged-")
     process = None
     try:
+        version = subprocess.check_output([str(executable), "--version"], cwd=temporary, text=True, timeout=30)
+        assert __version__ in version
         repo = repository(temporary)
         (repo / "README.md").write_text("from executable", encoding="utf-8")
         archive = Path(temporary) / "snapshot.zip"
@@ -35,7 +38,7 @@ def main():
             reserved.bind(("127.0.0.1", 0))
             port = reserved.getsockname()[1]
         process = subprocess.Popen(
-            [str(executable), "--port", str(port), "--no-browser", "--base-path", "/git", "--authorize", "test:secret"],
+            [str(executable), "--port", str(port), "--no-open", "--base-path", "/git", "--authorize", "test:secret"],
             cwd=temporary, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
         )
@@ -68,7 +71,7 @@ def main():
         assert b"export function render" in get("/static/js/ui.js")
         assert b"<svg" in get("/static/icons/brand.svg")
         assert json.loads(get("/api/state"))["success"]
-        print("Packaged checks passed: CLI snapshot round trip, isolated working directory, Basic Auth, /git hosting, bundled templates/CSS/JS/icons.")
+        print("Packaged checks passed: version, --no-open, CLI snapshot round trip, isolated working directory, Basic Auth, /git hosting, bundled templates/CSS/JS/icons.")
     finally:
         if process and process.poll() is None:
             if os.name == "nt":

@@ -1,11 +1,7 @@
 export function readPreference(key, fallback) {
   try {
     const current = localStorage.getItem(`gfd.${key}`);
-    if (current !== null) return JSON.parse(current) ?? fallback;
-    // Preserve workspace and appearance preferences from the previous UI.
-    if (["workspacePath", "theme", "language"].includes(key))
-      return localStorage.getItem(key) || fallback;
-    return fallback;
+    return current === null ? fallback : (JSON.parse(current) ?? fallback);
   } catch {
     return fallback;
   }

@@ -16,7 +16,7 @@ A local workspace for managing multiple Git repositories. See local changes and 
 
 ## Run from source
 
-Git must be installed and available on `PATH`. A modern Python environment is recommended; development and Windows packaging are verified with Python 3.12. Runtime code retains Python 3.6 syntax. The old Python 3.6 / Flask 2.0.3 combination is available through [legacy requirements](requirements-legacy.txt), but was not runtime-tested in this revision.
+Use Python 3.12 or newer, with Git installed and available on `PATH`. Development and Windows packaging are verified with Python 3.12.
 
 ```powershell
 python -m venv .venv
@@ -31,22 +31,26 @@ On Linux/macOS use `.venv/bin/python` instead. Default address: `http://127.0.0.
 python app.py --default-path D:\Workspace\Git --sync-interval 300 --git-proxy http://127.0.0.1:7890
 
 # Subpath hosting and HTTP Basic authentication
-python app.py --base-path /git --authorize admin:change-me --no-browser
+python app.py --base-path /git --authorize admin:change-me --no-open
 ```
 
 | Option | Default | Purpose |
 | --- | --- | --- |
 | `--host` | `127.0.0.1` | Bind address |
-| `--port` | `8765` | Listen port |
+| `--port` | `8765` | Listen port, from 1 to 65535 |
 | `--default-path` | empty | Initial parent directory |
 | `--sync-interval` | `0` | Periodic workspace fetch in seconds; `0` disables it |
 | `--fetch-workers` | `3` | Concurrent local checks/fetches, from 1 to 8 |
 | `--git-proxy` | empty | HTTP proxy used by Git |
 | `--base-path` | empty | URL prefix such as `/git` |
 | `--authorize` | disabled | Basic Auth as `username:password` |
-| `--no-browser` | `false` | Do not open the browser; accepts optional `true/false` |
+| `--no-open` | `false` | Do not open the browser on startup |
+| `-h`, `--help` | — | Show command-line help and exit |
+| `-V`, `--version` | — | Show the application version and exit |
 
-The old `--defaut-path` and `--no-brower` aliases remain supported. Periodic synchronization is configured at startup, not through UI settings. Initial workspace loading and manual **Fetch remotes** work independently of the periodic interval. Fetch updates remote references; it does not pull, commit, or alter working-tree files. Pull uses `--ff-only`.
+The browser opens automatically on startup. Add `--no-open` to disable it. This flag takes no value; use the full option names shown in `--help`.
+
+Periodic synchronization is configured at startup, not through UI settings. Initial workspace loading and manual **Fetch remotes** work independently of the periodic interval. Fetch updates remote references; it does not pull, commit, or alter working-tree files. Pull uses `--ff-only`.
 
 The folder picker opens on the machine running the server. Windows uses the native Common Item Dialog and does not need Tk; Linux/macOS use Tk. On a headless/remote server, paste the server-side path instead. Linux folder selection may require `python3-tk`. Git is required separately by the executable too. For external access, place Basic Auth behind HTTPS; the default listener is local.
 
@@ -64,7 +68,7 @@ With dependencies already installed:
 python scripts/build.py
 ```
 
-The build runs the backend regression suite, packages `static/` and `templates/`, and writes:
+The build runs the backend regression suite, bundles the application's static assets and templates, and writes:
 
 ```text
 dist/
@@ -87,31 +91,29 @@ A snapshot contains **changed working-tree files**, including new files, binary 
 ## Repository structure
 
 ```text
-app.py                         Source and executable entry point
-git_dashboard/
-  cli.py                       Server and snapshot command-line options
-  runtime.py                   Resource paths and URL-prefix middleware
-  web.py                       Application factory, authentication, server lifecycle
-  api.py                       HTTP validation and orchestration
-  http.py                      JSON/download helpers
-  services/
-    git.py                     Git commands, index semantics, file operations
-    folders.py                 Native Windows / Tk folder selection
-    snapshots.py               Working-tree snapshot format
-    workspace.py               Stable identities, state, repository locks
-    tasks.py                   Bounded jobs, progress, periodic fetch
-templates/index.html           Application shell and dialogs
-static/
-  css/app.css                  Themes, layouts, components, responsive rules
-  js/                          Requests, state, localization, rendering, interactions
-  icons/brand.svg              Local branding asset
-scripts/                       Build commands only
-packaging/                     Versioned PyInstaller configuration
-tests/                         Isolated Git, HTTP, CLI, concurrency, browser checks
-docs/                          Chinese guide and engineering documentation
-build/                         Ignored temporary build/verification output
-dist/                          Ignored release artifacts
+git-folder-dashboard/
+├── app.py                     Source and executable entry point
+├── dashboard/                 Application package
+│   ├── cli.py                 Server and snapshot command-line options
+│   ├── runtime.py             Resource paths and URL-prefix middleware
+│   ├── web.py                 Application factory, authentication, server lifecycle
+│   ├── api.py                 HTTP validation and orchestration
+│   ├── http.py                JSON/download helpers
+│   ├── services/              Git, folder picker, snapshots, workspace, background jobs
+│   ├── templates/index.html   Application shell and dialogs
+│   └── static/
+│       ├── css/app.css        Themes, layouts, components, responsive rules
+│       ├── js/                Requests, state, localization, rendering, interactions
+│       └── icons/brand.svg    Local branding asset
+├── scripts/                   Build scripts and PyInstaller spec
+├── tests/                     Git, HTTP, CLI, concurrency, browser checks
+├── docs/                      Chinese guide and engineering documentation
+├── requirements*.txt          Runtime, build, development dependencies
+├── build/                     Ignored temporary build/verification output
+└── dist/                      Ignored release artifacts
 ```
+
+The directory and executable use `git-folder-dashboard`; application code and web resources live together in the `dashboard/` package. `scripts/` contains build tooling, and `docs/` is the single documentation directory.
 
 [Architecture and API](docs/architecture.md) · [Development and packaging](docs/development.md)
 

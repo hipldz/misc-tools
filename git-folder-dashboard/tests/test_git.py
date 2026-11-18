@@ -5,9 +5,9 @@ import unittest
 from pathlib import Path
 from zipfile import ZipFile
 
-from git_dashboard.services.git import (apply_bulk_file_action, apply_file_action, commit_repo, get_repo_status,
+from dashboard.services.git import (apply_bulk_file_action, apply_file_action, commit_repo, get_repo_status,
                                         preview_repo_file, resolve_repo_file)
-from git_dashboard.services.snapshots import export_working_tree_snapshot, import_working_tree_snapshot
+from dashboard.services.snapshots import export_working_tree_snapshot, import_working_tree_snapshot
 from tests.helpers import git, repository, cleanup_fixture
 
 

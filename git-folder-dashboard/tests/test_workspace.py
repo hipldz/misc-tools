@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from git_dashboard.services.tasks import TaskRunner
-from git_dashboard.services.workspace import Workspace, WorkspaceChanged
+from dashboard.services.tasks import TaskRunner
+from dashboard.services.workspace import Workspace, WorkspaceChanged
 from tests.helpers import git, repository, cleanup_fixture, wait_tasks
 
 
@@ -138,7 +138,7 @@ class WorkspaceTests(unittest.TestCase):
                 active[0] -= 1
             return {"success": True}
 
-        with patch("git_dashboard.services.workspace.get_repo_status", return_value={"id": self.repo_id, "status": "clean"}):
+        with patch("dashboard.services.workspace.get_repo_status", return_value={"id": self.repo_id, "status": "clean"}):
             workers = [threading.Thread(target=self.workspace.mutate, args=(self.repo_id, operation)) for _ in range(3)]
             for worker in workers:
                 worker.start()
@@ -154,7 +154,7 @@ class WorkspaceTests(unittest.TestCase):
             gate.wait(3)
             return {"id": repo_id, "status": "clean"}
 
-        with patch("git_dashboard.services.workspace.get_repo_status", side_effect=inspect):
+        with patch("dashboard.services.workspace.get_repo_status", side_effect=inspect):
             self.runner.start()
             self.assertTrue(entered.wait(2))
             other = Path(self.temp) / "other"

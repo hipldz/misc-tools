@@ -78,7 +78,7 @@ def serve(args):
                       "FETCH_WORKERS": args.fetch_workers})
     tasks = app.extensions["tasks"]
     tasks.start_periodic(args.sync_interval)
-    if not args.no_browser:
+    if not args.no_open:
         host = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
         url = "http://{0}:{1}{2}/".format(host, args.port, normalize_base_path(args.base_path))
         timer = threading.Timer(1, webbrowser.open, args=(url,))

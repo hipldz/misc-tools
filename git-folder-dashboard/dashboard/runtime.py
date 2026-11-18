@@ -1,13 +1,12 @@
 """Runtime configuration and resource paths for source and one-file builds."""
 
-import sys
 from pathlib import Path
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PACKAGE_ROOT = Path(__file__).resolve().parent
 
 
 def resource_path(relative_path):
-    return Path(getattr(sys, "_MEIPASS", PROJECT_ROOT)) / relative_path
+    return PACKAGE_ROOT / relative_path
 
 
 def normalize_base_path(value):

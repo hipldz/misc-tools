@@ -1,4 +1,4 @@
-from git_dashboard.cli import main
+from dashboard.cli import main
 
 
 if __name__ == "__main__":

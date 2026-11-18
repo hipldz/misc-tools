@@ -30,10 +30,10 @@ def main():
     subprocess.run([
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean",
         "--distpath", str(ROOT / "dist"), "--workpath", str(ROOT / "build" / "pyinstaller"),
-        str(ROOT / "packaging" / "git-folder-dashboard.spec"),
+        str(ROOT / "scripts" / "git-folder-dashboard.spec"),
     ], cwd=str(ROOT), check=True)
     sys.path.insert(0, str(ROOT))
-    from git_dashboard import __version__
+    from dashboard import __version__
 
     executable = ROOT / "dist" / ("git-folder-dashboard.exe" if sys.platform == "win32" else "git-folder-dashboard")
     release = ROOT / "dist" / "git-folder-dashboard-{0}-{1}-{2}.zip".format(

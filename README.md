@@ -6,7 +6,7 @@
 
 | 项目 | 用途 | 运行环境 | 文档 |
 | --- | --- | --- | --- |
-| [git-folder-dashboard](git-folder-dashboard/) | 扫描父目录下的 Git 仓库，统一查看改动、执行 Git 操作和导入导出工作区快照 | Python、Git；浏览器界面 | [中文](git-folder-dashboard/doc/README.zh-CN.md) · [English](git-folder-dashboard/README.md) |
+| [git-folder-dashboard](git-folder-dashboard/) | 扫描父目录下的 Git 仓库，统一查看改动、执行 Git 操作和导入导出工作区快照 | Python、Git；浏览器界面 | [中文](git-folder-dashboard/docs/README.zh-CN.md) · [English](git-folder-dashboard/README.md) |
 | [html-edge-tts-video](html-edge-tts-video/) | 用 HTML 场景和旁白生成带字幕的视频，提供 Studio 编辑界面 | Python 3.11、项目管理的 Chromium Headless Shell 和 FFmpeg | [使用说明](html-edge-tts-video/README.md) |
 | [qwen-asr-input](qwen-asr-input/) | 按住 `Ctrl+Win` 说话，松开后将 Qwen ASR 识别结果粘贴到原输入位置 | Ubuntu X11、Python 3.11+、麦克风、DashScope API Key | [使用说明](qwen-asr-input/README.md) |
 

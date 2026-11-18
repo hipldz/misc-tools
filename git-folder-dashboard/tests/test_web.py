@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from git_dashboard.web import create_app
+from dashboard.web import create_app
 from tests.helpers import git, repository, cleanup_fixture, wait_tasks
 
 

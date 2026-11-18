@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 from playwright.sync_api import sync_playwright, expect
 from werkzeug.serving import make_server, WSGIRequestHandler
 
-from git_dashboard.web import create_app
+from dashboard.web import create_app
 from tests.helpers import git, repository, cleanup_fixture
 
 
@@ -26,7 +26,7 @@ class QuietHandler(WSGIRequestHandler):
 
 def fixture(parent):
     primary = repository(parent, "git-folder-dashboard")
-    (primary / "app.py").write_text('from git_dashboard.cli import main\n\nif __name__ == "__main__":\n    raise SystemExit(main())\n' + "".join("# Workspace check {0}\n".format(index) for index in range(80)), encoding="utf-8")
+    (primary / "app.py").write_text('from dashboard.cli import main\n\nif __name__ == "__main__":\n    raise SystemExit(main())\n' + "".join("# Workspace check {0}\n".format(index) for index in range(80)), encoding="utf-8")
     (primary / "README.md").write_text("# Git Folder Dashboard\n\nA clear view of every repository.\n", encoding="utf-8")
     git(primary, "add", "README.md")
     (primary / "src").mkdir()
@@ -83,7 +83,7 @@ def main():
             page.wait_for_function("!document.querySelector('#commitButton').disabled")
             page.locator("#commitMessage").fill("Keep this draft while refreshing")
             page.locator('#changesList [data-action="preview"][data-path="app.py"]').click()
-            expect(page.locator("#diffContent")).to_contain_text("git_dashboard.cli")
+            expect(page.locator("#diffContent")).to_contain_text("dashboard.cli")
             page.locator("#themeButton").click()
             expect(page.locator("#commitMessage")).to_have_value("Keep this draft while refreshing")
             page.screenshot(path=str(output / "repository-dark.png"), full_page=True)

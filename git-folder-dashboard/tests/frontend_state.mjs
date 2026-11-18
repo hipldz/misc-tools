@@ -3,14 +3,14 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const preferences = new Map([["workspacePath", "D:/OldWorkspace"]]);
+const preferences = new Map([["gfd.workspacePath", JSON.stringify("D:/Workspace")]]);
 globalThis.localStorage = {
   getItem: (key) => preferences.get(key) ?? null,
   setItem: (key, value) => preferences.set(key, value),
 };
 globalThis.matchMedia = () => ({ matches: false });
 const source = await readFile(
-  new URL("../static/js/state.js", import.meta.url),
+  new URL("../dashboard/static/js/state.js", import.meta.url),
   "utf8",
 );
 const { state, applySnapshot, mergeRepo, readPreference } = await import(
@@ -25,7 +25,7 @@ const snapshot = (instance, generation, repos = [], tasks = []) => ({
   non_git_dirs: [],
 });
 
-assert.equal(readPreference("workspacePath", ""), "D:/OldWorkspace");
+assert.equal(readPreference("workspacePath", ""), "D:/Workspace");
 applySnapshot(snapshot("first", 5, [{ id: "repo", revision: 2, dirty: true }]));
 mergeRepo({ id: "repo", revision: 1, dirty: false }, 5);
 assert.equal(
@@ -79,5 +79,5 @@ assert.equal(state.repos.length, 0);
 assert.equal(state.tasks.length, 0);
 assert.equal(state.drafts.repo, "Keep draft through server restarts");
 console.log(
-  "Frontend state checks passed: legacy preferences, repository revisions, workspace generations, task ordering, server restart, draft retention.",
+  "Frontend state checks passed: preferences, repository revisions, workspace generations, task ordering, server restart, draft retention.",
 );

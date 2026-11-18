@@ -3,12 +3,12 @@
 The source entry point and the packaged executable use the same CLI and application factory. Runtime source does not import build or browser-test dependencies.
 
 ```text
-app.py → git_dashboard.cli
+app.py → dashboard.cli
   ├─ snapshot export/import → services.snapshots → services.git
   └─ server → web.create_app → api → services.workspace / services.tasks
 
-templates/index.html
-  └─ static/js/app.js (interactions)
+dashboard/templates/index.html
+  └─ dashboard/static/js/app.js (interactions)
        ├─ api.js   (timeouts, HTTP errors, cancellation)
        ├─ state.js (repository revisions, preferences, drafts)
        ├─ ui.js    (incremental regions, errors, diff rendering)

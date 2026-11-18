@@ -1,2 +1,0 @@
-"""Git Folder Dashboard package."""
-
