@@ -17,7 +17,10 @@ export const state = {
   repos: [],
   tasks: [],
   nonGitDirs: [],
-  path: "",
+  paths: [],
+  workspaceDraft: [],
+  treeCollapsed: {},
+  rootFilter: "",
   generation: 0,
   instanceId: null,
   activeRepoId: readPreference("activeRepo", null),
@@ -50,7 +53,7 @@ export const activeRepo = () =>
   state.repos.find((repo) => repo.id === state.activeRepoId);
 export const hasError = (repo) =>
   Boolean(
-    repo.fetch_error || repo.status === "error" || repo.conflicts?.length,
+    (!repo.fetch_paused && repo.fetch_error) || repo.status === "error" || repo.conflicts?.length,
   );
 export function matchesFilter(repo, filter = state.filter) {
   return (
@@ -66,6 +69,7 @@ export const visibleRepos = () =>
   state.repos.filter(
     (repo) =>
       matchesFilter(repo) &&
+      (!state.rootFilter || repo.root === state.rootFilter) &&
       `${repo.name} ${repo.path} ${repo.branch || ""}`
         .toLocaleLowerCase()
         .includes(state.query.toLocaleLowerCase()),
@@ -106,7 +110,8 @@ export function applySnapshot(data) {
   if (data.generation < state.generation) return false;
   const changed = state.generation !== data.generation;
   state.generation = data.generation;
-  state.path = data.path;
+  state.paths = data.paths;
+  if (!state.paths.includes(state.rootFilter)) state.rootFilter = "";
   if (changed) state.repos = data.repos;
   else data.repos.forEach((repo) => mergeRepo(repo));
   const tasks = new Map(state.tasks.map((task) => [task.id, task]));

@@ -19,7 +19,7 @@ def register_routes(app, workspace, tasks, version):
 
     @app.route("/api/config")
     def config():
-        return jsonify(success=True, version=version, default_workspace=app.config["DEFAULT_WORKSPACE"],
+        return jsonify(success=True, version=version, default_workspaces=app.config["DEFAULT_WORKSPACES"],
                        sync_interval=app.config["SYNC_INTERVAL"], remote_ttl=app.config["REMOTE_TTL"])
 
     @app.route("/api/state")
@@ -29,16 +29,19 @@ def register_routes(app, workspace, tasks, version):
     @app.route("/api/workspace", methods=["POST"])
     def select_workspace():
         payload = read_json_body()
-        workspace.select(str(payload.get("path", "")))
+        paused_paths = payload.get("paused_paths", [])
+        if not isinstance(paused_paths, list) or not all(isinstance(path, str) for path in paused_paths):
+            raise ValueError("paused_paths must be a list of paths.")
+        workspace.select(payload.get("paths"), paused_paths=paused_paths)
         tasks.start(fetch_remote=bool(payload.get("fetch_remote", True)))
         return jsonify(state_payload()), 202
 
     @app.route("/api/workspace/refresh", methods=["POST"])
     def refresh_workspace():
-        if not workspace.path:
+        if not workspace.paths:
             raise ValueError("Select a workspace first.")
         payload = read_json_body()
-        workspace.select(workspace.path, preserve_generation=True)
+        workspace.select(workspace.paths, preserve_generation=True)
         task = tasks.start(fetch_remote=bool(payload.get("fetch_remote", False)))
         return jsonify(dict(state_payload(), task=task)), 202
 
@@ -57,6 +60,16 @@ def register_routes(app, workspace, tasks, version):
     @app.route("/api/repos/<repo_id>/fetch", methods=["POST"])
     def fetch(repo_id):
         return jsonify(success=True, task=tasks.start(fetch_remote=True, repo_ids=[repo_id])), 202
+
+    @app.route("/api/repos/<repo_id>/sync", methods=["POST"])
+    def pause_fetch(repo_id):
+        paused = read_json_body().get("paused")
+        if not isinstance(paused, bool):
+            raise ValueError("paused must be a boolean.")
+        repo = workspace.set_fetch_paused(repo_id, paused)
+        if paused:
+            tasks.pause_repo(repo_id)
+        return jsonify(success=True, repo=repo)
 
     @app.route("/api/repos/<repo_id>/<action>", methods=["POST"])
     def repo_action(repo_id, action):
@@ -96,7 +109,8 @@ def register_routes(app, workspace, tasks, version):
     def bulk_file_action(repo_id):
         payload = read_json_body()
         result, repo = workspace.mutate(repo_id, lambda path: apply_bulk_file_action(
-            path, str(payload.get("scope", "")), str(payload.get("action", "")), get_repo_status(repo_id, path)))
+            path, str(payload.get("scope", "")), str(payload.get("action", "")), get_repo_status(repo_id, path),
+            str(payload.get("directory", ""))))
         return jsonify(success=result["success"], result=result, repo=repo)
 
     @app.route("/api/repos/<repo_id>/export-state", methods=["POST"])

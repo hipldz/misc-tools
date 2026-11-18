@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const preferences = new Map([["gfd.workspacePath", JSON.stringify("D:/Workspace")]]);
+const preferences = new Map([["gfd.workspacePaths", JSON.stringify(["D:/Workspace"])]]);
 globalThis.localStorage = {
   getItem: (key) => preferences.get(key) ?? null,
   setItem: (key, value) => preferences.set(key, value),
@@ -21,11 +21,11 @@ const snapshot = (instance, generation, repos = [], tasks = []) => ({
   generation,
   repos,
   tasks,
-  path: "workspace",
+  paths: ["workspace"],
   non_git_dirs: [],
 });
 
-assert.equal(readPreference("workspacePath", ""), "D:/Workspace");
+assert.deepEqual(readPreference("workspacePaths", []), ["D:/Workspace"]);
 applySnapshot(snapshot("first", 5, [{ id: "repo", revision: 2, dirty: true }]));
 mergeRepo({ id: "repo", revision: 1, dirty: false }, 5);
 assert.equal(
@@ -81,3 +81,14 @@ assert.equal(state.drafts.repo, "Keep draft through server restarts");
 console.log(
   "Frontend state checks passed: preferences, repository revisions, workspace generations, task ordering, server restart, draft retention.",
 );
+
+const treeSource = await readFile(new URL("../dashboard/static/js/tree.js", import.meta.url), "utf8");
+const { buildFileTree } = await import(`data:text/javascript;base64,${Buffer.from(treeSource).toString("base64")}`);
+const tree = buildFileTree(["src/deep/文件.txt", "src/a.txt", "root.txt", "__proto__/safe.txt"].map(path => ({path, name: path.split("/").at(-1)})));
+assert.equal(tree.at(-1).file.path, "root.txt");
+const src = tree.find(node => node.name === "src");
+assert.equal(src.count, 2);
+assert.equal(src.children[0].name, "deep");
+assert.equal(src.children[0].children[0].file.path, "src/deep/文件.txt");
+assert.equal(tree.find(node => node.name === "__proto__").children[0].name, "safe.txt");
+console.log("File tree checks passed: hierarchy, counts, directory ordering, Unicode and special names.");

@@ -76,9 +76,11 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Maximum concurrent workspace checks/fetches (1-8). Default: 3")
     parser.add_argument(
         "--default-path",
-        dest="default_path",
-        default="",
-        help="Default workspace path shown in the UI.",
+        dest="default_paths",
+        action="append",
+        default=[],
+        metavar="PATH",
+        help="Initial workspace folder. Repeat to manage multiple folders.",
     )
     parser.add_argument(
         "--base-path",

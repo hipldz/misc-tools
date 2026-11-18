@@ -102,7 +102,7 @@ async function poll() {
   polling = true;
   const epoch = workspaceEpoch;
   const previousRepo = activeRepo();
-  const previousPath = state.path;
+  const previousPaths = state.paths;
   const previousInstance = state.instanceId;
   const previousView = state.view;
   const previousRevision = previousRepo?.revision;
@@ -114,10 +114,10 @@ async function poll() {
     if (
       previousInstance &&
       data.instance_id !== previousInstance &&
-      !data.path &&
-      previousPath
+      !data.paths.length &&
+      previousPaths.length
     ) {
-      await openWorkspace(previousPath);
+      await openWorkspace(previousPaths);
       if (
         previousView === "repo" &&
         state.repos.some((repo) => repo.id === previousRepo?.id)
@@ -177,7 +177,7 @@ async function refreshRepo(
     reconcileSelection(data.repo);
     if (state.errors[repoId]?.action === "refresh") delete state.errors[repoId];
     loadPreview(repoId, state.selections[repoId], true);
-    if (fetchIfStale && data.repo.has_remote && remoteStale(data.repo))
+    if (fetchIfStale && !data.repo.fetch_paused && data.repo.has_remote && remoteStale(data.repo))
       await fetchRepo(repoId);
   } catch (error) {
     if (state.generation === generation)
@@ -308,9 +308,9 @@ async function commit(repoId, stageAll = false) {
 }
 
 async function fileAction(repo, dataset, bulk = false) {
-  const { path, scope, kind } = dataset;
+  const { path, scope, kind, directory } = dataset;
   const target = bulk
-    ? t("files", {
+    ? directory || t("files", {
         count: (
           repo[
             {
@@ -336,20 +336,21 @@ async function fileAction(repo, dataset, bulk = false) {
   await perform(repo.id, kind.split("_")[0], () =>
     post(
       `/api/repos/${repo.id}/files/${bulk ? "bulk-action" : "action"}`,
-      bulk ? { scope, action: kind } : { path, action: kind },
+      bulk ? { scope, action: kind, directory } : { path, action: kind },
     ),
   );
 }
 
 function showWorkspace() {
   state.workspaceError = "";
-  $("pathInput").value = state.path || readPreference("workspacePath", "");
+  state.workspaceDraft = [...state.paths];
+  $("pathInput").value = "";
   render();
   $("workspaceDialog").showModal();
   $("pathInput").focus();
 }
 
-async function openWorkspace(path) {
+async function openWorkspace(paths) {
   if (state.workspaceBusy) return;
   const epoch = ++workspaceEpoch;
   const previousId = state.activeRepoId;
@@ -357,7 +358,7 @@ async function openWorkspace(path) {
   state.workspaceError = "";
   render();
   try {
-    const data = await post("/api/workspace", { path, fetch_remote: true });
+    const data = await post("/api/workspace", { paths, paused_paths: readPreference("pausedRepoPaths", []), fetch_remote: true });
     if (epoch !== workspaceEpoch) return;
     applySnapshot(data);
     if (state.repos.some((repo) => repo.id === previousId))
@@ -369,13 +370,14 @@ async function openWorkspace(path) {
     state.query = "";
     state.filter = "all";
     $("searchInput").value = "";
-    savePreference("workspacePath", state.path);
+    savePreference("workspacePaths", state.paths);
+    state.rootFilter = "";
     $("workspaceDialog").close();
     poll();
   } catch (error) {
     state.workspaceError = error.message;
     if (!$("workspaceDialog").open) {
-      $("pathInput").value = path;
+      state.workspaceDraft = [...paths];
       $("workspaceDialog").showModal();
     }
   } finally {
@@ -441,7 +443,7 @@ async function handleAction(button) {
           method: "POST",
           timeout: 0,
         });
-        if (data.path) $("pathInput").value = data.path;
+        if (data.path && !state.workspaceDraft.includes(data.path)) state.workspaceDraft.push(data.path);
       } catch (error) {
         state.workspaceError = error.message;
       } finally {
@@ -449,6 +451,61 @@ async function handleAction(button) {
         render();
       }
       break;
+    case "add-workspace-root": {
+      const path = $("pathInput").value.trim();
+      if (path && !state.workspaceDraft.includes(path)) state.workspaceDraft.push(path);
+      $("pathInput").value = "";
+      render();
+      break;
+    }
+    case "remove-workspace-root":
+      state.workspaceDraft.splice(Number(button.dataset.index), 1);
+      render();
+      break;
+    case "toggle-sync": {
+      const target = state.repos.find(item => item.id === id);
+      if (!target) break;
+      const generation = state.generation;
+      try {
+        const data = await post(`/api/repos/${id}/sync`, { paused: !target.fetch_paused });
+        mergeRepo(data.repo, generation);
+        if (generation !== state.generation) break;
+        if (data.repo.fetch_paused && state.errors[id]?.action === "fetch") delete state.errors[id];
+        const pausedPaths = new Set(readPreference("pausedRepoPaths", []));
+        if (data.repo.fetch_paused) pausedPaths.add(data.repo.path);
+        else pausedPaths.delete(data.repo.path);
+        savePreference("pausedRepoPaths", [...pausedPaths]);
+        render();
+        if (!data.repo.fetch_paused) await fetchRepo(id);
+        poll();
+      } catch (error) {
+        state.connectionError = error.message;
+        render();
+      }
+      break;
+    }
+    case "toggle-directory": {
+      if (!repo) break;
+      const key = JSON.stringify([repo.id, button.dataset.scope, button.dataset.path]);
+      state.treeCollapsed[key] = !state.treeCollapsed[key];
+      render();
+      break;
+    }
+    case "collapse-tree":
+    case "expand-tree": {
+      if (!repo) break;
+      const collapsed = action === "collapse-tree";
+      for (const scope of ["staged", "unstaged", "untracked"]) {
+        const files = repo[{staged: "staged_files", unstaged: "unstaged_files", untracked: "untracked_list"}[scope]] || [];
+        for (const file of files) {
+          const parts = file.path.split("/");
+          for (let i = 1; i < parts.length; i++)
+            state.treeCollapsed[JSON.stringify([repo.id, scope, parts.slice(0, i).join("/")])] = collapsed;
+        }
+      }
+      render();
+      break;
+    }
     case "overview":
       state.view = "overview";
       render();
@@ -579,10 +636,17 @@ document.addEventListener("keydown", (event) => {
 });
 $("workspaceForm").addEventListener("submit", (event) => {
   event.preventDefault();
-  openWorkspace($("pathInput").value.trim());
+  const entered = $("pathInput").value.trim();
+  const paths = [...state.workspaceDraft];
+  if (entered && !paths.includes(entered)) paths.push(entered);
+  openWorkspace(paths);
 });
 $("workspaceDialog").addEventListener("cancel", (event) => {
   if (state.workspaceBusy) event.preventDefault();
+});
+$("rootFilter").addEventListener("change", (event) => {
+  state.rootFilter = event.target.value;
+  render();
 });
 $("searchInput").addEventListener("input", (event) => {
   state.query = event.target.value;
@@ -669,12 +733,9 @@ async function boot() {
     state.config = { ...state.config, ...config };
     const data = await request("/api/state");
     applySnapshot(data);
-    const path =
-      state.path ||
-      readPreference("workspacePath", "") ||
-      config.default_workspace;
+    const paths = state.paths.length ? state.paths : readPreference("workspacePaths", config.default_workspaces);
     render();
-    if (path && !state.path) await openWorkspace(path);
+    if (paths.length && !state.paths.length) await openWorkspace(paths);
   } catch (error) {
     state.connectionError = error.message;
     render();

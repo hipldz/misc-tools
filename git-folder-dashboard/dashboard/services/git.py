@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
@@ -18,13 +19,48 @@ def failure(message):
     return {"success": False, "stdout": "", "stderr": message, "returncode": 1}
 
 
-def run_git(repo_path, args):
+def _stop_process(process):
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       creationflags=subprocess.CREATE_NO_WINDOW)
+    else:
+        import signal
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+
+def run_git(repo_path, args, cancel=None):
     command = ["git", "--literal-pathspecs", "-c", "core.quotepath=false", "-c", "color.ui=false"]
     if GIT_PROXY:
         command += ["-c", "http.proxy=" + GIT_PROXY]
     environment = os.environ.copy()
     environment.update(GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="Never")
     try:
+        if cancel is not None:
+            if cancel.is_set():
+                return dict(failure("Fetch paused."), cancelled=True)
+            with subprocess.Popen(command + list(args), cwd=str(repo_path), shell=False,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  encoding="utf-8", errors="replace", env=environment,
+                                  start_new_session=sys.platform != "win32",
+                                  creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0) as process:
+                deadline = time.monotonic() + GIT_TIMEOUT_SECONDS
+                while True:
+                    if cancel.is_set() or time.monotonic() >= deadline:
+                        _stop_process(process)
+                        process.communicate()
+                        if cancel.is_set():
+                            return dict(failure("Fetch paused."), cancelled=True)
+                        return failure("Git command timed out after {0} seconds.".format(GIT_TIMEOUT_SECONDS))
+                    try:
+                        stdout, stderr = process.communicate(timeout=.1)
+                        return {"success": process.returncode == 0, "stdout": stdout,
+                                "stderr": stderr, "returncode": process.returncode}
+                    except subprocess.TimeoutExpired:
+                        continue
         completed = subprocess.run(
             command + list(args), cwd=str(repo_path), shell=False,
             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -248,7 +284,7 @@ def apply_file_action(repo_path, action, file_path):
     return failure("Unsupported file action: " + action)
 
 
-def apply_bulk_file_action(repo_path, scope, action, repo_status):
+def apply_bulk_file_action(repo_path, scope, action, repo_status, directory=""):
     supported = {("staged", "unstage_all"): ("staged_files", "unstage"),
                  ("unstaged", "stage_all"): ("unstaged_files", "stage"),
                  ("unstaged", "discard_all"): ("unstaged_files", "discard"),
@@ -257,7 +293,10 @@ def apply_bulk_file_action(repo_path, scope, action, repo_status):
     if (scope, action) not in supported:
         return failure("Unsupported bulk action.")
     key, file_action = supported[(scope, action)]
-    paths = [item["path"] for item in repo_status.get(key, [])]
+    if directory:
+        resolve_repo_file(repo_path, directory)
+    prefix = directory.rstrip("/") + "/"
+    paths = [item["path"] for item in repo_status.get(key, []) if not directory or item["path"].startswith(prefix)]
     for path in paths:
         resolve_repo_file(repo_path, path)
     if file_action == "delete":

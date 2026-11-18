@@ -5,8 +5,11 @@ English | [中文](docs/README.zh-CN.md)
 A local workspace for managing multiple Git repositories. See local changes and remote differences independently, stage exactly what you intend to commit, and follow background fetch progress without blocking the interface.
 
 - Workspace overview, searchable repository list, changes, and file diffs
+- Multiple parent folders or individual repositories in one workspace, with source filters and deduplication
+- Collapsible file trees for staged, unstaged, and untracked files; stage or unstage a folder at once
 - Local checks when opening a repository, returning to the window, and every 10 seconds while viewing it
 - Initial local checks followed by bounded background fetches, with per-repository progress and retry
+- Pause an individual repository's fetch, stop its running process, and skip future fetches until resumed
 - Independent local and remote timestamps; failed fetches preserve previous results and display an error
 - Commits respect the index; **Stage all and commit** is a separate, explicit operation
 - Inline errors, persistent commit drafts, light/dark themes, English/Chinese, and responsive layouts
@@ -32,13 +35,16 @@ python app.py --default-path D:\Workspace\Git --sync-interval 300 --git-proxy ht
 
 # Subpath hosting and HTTP Basic authentication
 python app.py --base-path /git --authorize admin:change-me --no-open
+
+# Combine multiple folders; repeat --default-path for each
+python app.py --default-path D:\Workspace\Git --default-path E:\Projects --no-open
 ```
 
 | Option | Default | Purpose |
 | --- | --- | --- |
 | `--host` | `127.0.0.1` | Bind address |
 | `--port` | `8765` | Listen port, from 1 to 65535 |
-| `--default-path` | empty | Initial parent directory |
+| `--default-path` | empty | Initial parent folder or repository; repeat for multiple folders |
 | `--sync-interval` | `0` | Periodic workspace fetch in seconds; `0` disables it |
 | `--fetch-workers` | `3` | Concurrent local checks/fetches, from 1 to 8 |
 | `--git-proxy` | empty | HTTP proxy used by Git |
@@ -49,6 +55,12 @@ python app.py --base-path /git --authorize admin:change-me --no-open
 | `-V`, `--version` | — | Show the application version and exit |
 
 The browser opens automatically on startup. Add `--no-open` to disable it. This flag takes no value; use the full option names shown in `--help`.
+
+Use **Manage folders** to add or remove roots without replacing the other folders. Parent folders are scanned one level deep; selecting a Git repository directly includes that repository. Overlapping roots are deduplicated by repository path, and same-name repositories remain separate. The sidebar groups repositories by source and can filter to one root.
+
+Use **Pause fetch** in a repository's toolbar or the task drawer to stop its active fetch and skip it in future batch, periodic, and on-selection fetches. Local checks, staging, and commits stay available. **Resume fetch** enables fetching and starts a new attempt. The browser remembers selected roots and paused repository paths for restoring the workspace after a server restart.
+
+Changed files appear in separate staged, unstaged, and untracked directory trees. Folder rows expand/collapse and show file counts. The plus/minus on a folder stages/unstages only that subtree within its group, without affecting other groups. The file pane also has expand-all and collapse-all controls.
 
 Periodic synchronization is configured at startup, not through UI settings. Initial workspace loading and manual **Fetch remotes** work independently of the periodic interval. Fetch updates remote references; it does not pull, commit, or alter working-tree files. Pull uses `--ff-only`.
 
@@ -117,4 +129,4 @@ The directory and executable use `git-folder-dashboard`; application code and we
 
 [Architecture and API](docs/architecture.md) · [Development and packaging](docs/development.md)
 
-The workspace contains first-level repository subfolders, including worktrees with a `.git` file. Workspace/task data is held in server memory; browser preferences and commit drafts are stored locally. Restarting the server re-discovers repositories. One server instance shares one workspace across connected browser clients.
+The workspace combines multiple roots, including worktrees with a `.git` file. Workspace/task data is held in server memory; browser preferences and commit drafts are stored locally. Restarting the server re-discovers repositories when the browser reconnects. One server instance shares one workspace across connected browser clients.

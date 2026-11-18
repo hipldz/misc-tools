@@ -22,9 +22,9 @@ python -m venv .venv
 node tests/frontend_state.mjs
 ```
 
-The backend suite covers index-only commits, explicit stage-all commits, unborn repositories, Unicode paths, renames, binary previews, snapshot restore, path boundaries, stable IDs, fetch failure, bounded concurrency, repository locks, workspace changes, authentication, subpath resources, and CLI options.
+The backend suite covers index-only commits, directory-scoped staging, snapshots, path boundaries, multiple roots with duplicate names, fetch pause/cancellation/resume, bounded concurrency, repository locks, workspace changes, authentication, subpath resources, and CLI options. Cancellation tests launch and stop their own disposable process; they do not touch user Git processes.
 
-The browser check creates an offline fixture workspace and verifies initial background loading, external file refresh, retained drafts/focus/diff scrolling, failed hooks, index-only commits, fetch error placement, task details, themes, localization, responsive layout, and `/git` deployment. Screenshots are written to `build/verification/`. The optional Node check covers stale responses, task ordering, stored preferences, and server restart boundaries; Node is not required to run or package the app.
+The browser check creates offline fixture repositories and verifies adding/removing roots, same-name repository selection, source filters, fetch pause/resume, nested trees and folder staging, external refresh, retained drafts/focus/diff scrolling, failed hooks, index-only commits, themes, localization, responsive layout, and `/git` deployment. Screenshots are written to `build/verification/`, including `multiple-roots.png` and `file-tree.png`. The optional Node check covers file-tree construction, stale responses, task ordering, stored preferences, and server restart boundaries; Node is not required to run or package the app.
 
 ## Development policy
 

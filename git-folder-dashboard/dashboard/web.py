@@ -18,7 +18,7 @@ from .services.workspace import Workspace, WorkspaceChanged
 def create_app(options=None):
     app = Flask(__name__, static_folder=str(resource_path("static")),
                 template_folder=str(resource_path("templates")))
-    app.config.update(DEFAULT_WORKSPACE="", BASE_PATH="", AUTHORIZATION=None,
+    app.config.update(DEFAULT_WORKSPACES=[], BASE_PATH="", AUTHORIZATION=None,
                       SYNC_INTERVAL=0, FETCH_WORKERS=3, REMOTE_TTL=300, MAX_CONTENT_LENGTH=256 * 1024 * 1024)
     app.config.update(options or {})
     app.config["INSTANCE_ID"] = uuid4().hex
@@ -73,7 +73,7 @@ def create_app(options=None):
 
 def serve(args):
     git.GIT_PROXY = args.git_proxy.strip()
-    app = create_app({"DEFAULT_WORKSPACE": args.default_path.strip(), "BASE_PATH": args.base_path,
+    app = create_app({"DEFAULT_WORKSPACES": args.default_paths, "BASE_PATH": args.base_path,
                       "AUTHORIZATION": args.authorize, "SYNC_INTERVAL": args.sync_interval,
                       "FETCH_WORKERS": args.fetch_workers})
     tasks = app.extensions["tasks"]

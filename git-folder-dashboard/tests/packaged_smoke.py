@@ -69,9 +69,21 @@ def main():
         assert b".app-shell" in get("/static/css/app.css")
         assert b"async function boot" in get("/static/js/app.js")
         assert b"export function render" in get("/static/js/ui.js")
+        assert b"export function buildFileTree" in get("/static/js/tree.js")
         assert b"<svg" in get("/static/icons/brand.svg")
         assert json.loads(get("/api/state"))["success"]
-        print("Packaged checks passed: version, --no-open, CLI snapshot round trip, isolated working directory, Basic Auth, /git hosting, bundled templates/CSS/JS/icons.")
+
+        def post(path, body):
+            request_headers = dict(headers, **{"Content-Type": "application/json"})
+            with opener.open(Request(base + path, data=json.dumps(body).encode("utf-8"), headers=request_headers), timeout=10) as response:
+                return json.loads(response.read())
+
+        other_repo = repository(temporary, "another-project")
+        state = post("/api/workspace", {"paths": [str(repo), str(other_repo)], "fetch_remote": False})
+        assert len(state["paths"]) == 2 and len(state["repos"]) == 2
+        repo_id = state["repos"][0]["id"]
+        assert post("/api/repos/{0}/sync".format(repo_id), {"paused": True})["repo"]["fetch_paused"]
+        print("Packaged checks passed: version, --no-open, snapshots, multiple roots, fetch pause, isolated working directory, Basic Auth, /git hosting, bundled templates/CSS/JS/icons.")
     finally:
         if process and process.poll() is None:
             if os.name == "nt":

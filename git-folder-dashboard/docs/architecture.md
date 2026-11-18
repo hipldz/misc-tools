@@ -12,12 +12,13 @@ dashboard/templates/index.html
        ├─ api.js   (timeouts, HTTP errors, cancellation)
        ├─ state.js (repository revisions, preferences, drafts)
        ├─ ui.js    (incremental regions, errors, diff rendering)
+       ├─ tree.js  (directory hierarchy and file counts)
        └─ i18n.js  (Chinese / English)
 ```
 
 ## Workspace lifecycle
 
-1. Validate and discover immediate child directories. Accept `.git` directories and worktree `.git` files.
+1. Validate the `paths` array, deduplicate roots, and discover immediate child directories. A selected Git repository is included directly. Accept `.git` directories and worktree `.git` files. Invalid roots leave the existing workspace intact.
 2. Derive repository IDs from normalized absolute paths. Re-scans retain identities and known fetch metadata.
 3. Increment the workspace generation. Responses from an earlier generation cannot replace the current workspace.
 4. Start a bounded background task. Inspect all local repositories first, publishing results as they complete.
@@ -31,6 +32,10 @@ Each repository has a reentrant lock. Local checks and mutations serialize with 
 Repository revisions increase when state is saved. The browser rejects earlier revisions and uses cancellation plus selection tokens for file previews. Refreshes preserve drafts, selected files, and existing diff scroll positions. A successful commit clears only the draft submitted by that operation. Failed writes are not automatically retried.
 
 Periodic workspace fetch runs on the server and is configured with `--sync-interval`. Selecting a stale repository can trigger an individual fetch, and opening a workspace initiates a fetch after local inspection. Fetch never pulls or stages files. Pull is fast-forward only.
+
+Each repository records its source `root` and `fetch_paused` state. Paused repositories still receive local checks, but every fetch entry point skips network work for them. A pause sets the active fetch's cancellation event without waiting for the repository lock. The Git runner polls that event and terminates the process tree. Cancelled fetches finish as `paused`, not as failures, and preserve the last successful remote timestamp. Resuming permits a new task even while an earlier cancelled task is winding down. The browser stores roots and paused repository paths locally and supplies them before the initial fetch when restoring a workspace.
+
+The frontend builds separate sorted directory trees for each Git scope. Collapse keys include repository ID, scope, and directory path. Folder bulk actions are restricted to paths in both the requested scope and directory subtree.
 
 ## Error placement
 
@@ -51,11 +56,12 @@ All API responses use JSON and `Cache-Control: no-store`, except snapshot downlo
 | --- | --- | --- |
 | GET | `/api/config` | Startup settings and version |
 | GET | `/api/state` | Workspace, repository snapshots, recent tasks |
-| POST | `/api/workspace` | Select/discover a workspace and start checks/fetch |
+| POST | `/api/workspace` | Select/discover `paths: string[]`; optional `paused_paths: string[]`, `fetch_remote: boolean` |
 | POST | `/api/workspace/refresh` | Start a local or remote batch check |
 | POST | `/api/select-folder` | Open the server-side folder picker |
 | POST | `/api/repos/{id}/refresh` | Read local status |
 | POST | `/api/repos/{id}/fetch` | Start/reuse a background fetch task |
+| POST | `/api/repos/{id}/sync` | Set `paused: boolean`; stop the current fetch when pausing |
 | POST | `/api/repos/{id}/pull` | Fast-forward pull |
 | POST | `/api/repos/{id}/push` | Push the current branch using Git configuration |
 | POST | `/api/repos/{id}/commit` | Commit the index; `stage_all: true` is explicit |
@@ -63,10 +69,10 @@ All API responses use JSON and `Cache-Control: no-store`, except snapshot downlo
 | POST | `/api/repos/{id}/open` | Open the repository folder |
 | POST | `/api/repos/{id}/files/preview` | Staged/unstaged diff or untracked text preview |
 | POST | `/api/repos/{id}/files/action` | Stage, unstage, discard, delete, ignore, open |
-| POST | `/api/repos/{id}/files/bulk-action` | Apply an action to the current scope |
+| POST | `/api/repos/{id}/files/bulk-action` | Apply an action to the current scope; optional `directory` restricts the subtree |
 | POST | `/api/repos/{id}/export-state` | Download a working-tree changes zip |
 | POST | `/api/repos/{id}/import-state` | Apply a multipart snapshot |
 
 ## Boundaries
 
-One process has one shared workspace. State and task history are in memory; the browser stores drafts/preferences locally. Git itself and credentials must be installed/configured on the server. There is no automatic merge, force-push, recursive repository discovery, or persistent job database. Snapshot imports restore working-tree entries, not the exact index layout. The v2 workspace endpoints replace the old scan/store API.
+One process has one shared workspace containing multiple roots. State and task history are in memory; the browser stores drafts/preferences locally. Git itself and credentials must be installed/configured on the server. There is no automatic merge, force-push, recursive repository discovery, or persistent job database. Snapshot imports restore working-tree entries, not the exact index layout.

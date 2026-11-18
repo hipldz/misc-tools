@@ -19,14 +19,14 @@ class WebTests(unittest.TestCase):
         cleanup_fixture(self.temp)
 
     def select(self):
-        response = self.client.post("/api/workspace", json={"path": self.temp, "fetch_remote": False})
+        response = self.client.post("/api/workspace", json={"paths": [self.temp], "fetch_remote": False})
         self.assertEqual(response.status_code, 202)
         repo_id = response.get_json()["repos"][0]["id"]
         wait_tasks(self.app.extensions["tasks"])
         return repo_id
 
     def test_workspace_validation_and_incremental_state(self):
-        response = self.client.post("/api/workspace", json={"path": ""})
+        response = self.client.post("/api/workspace", json={"paths": []})
         self.assertEqual(response.status_code, 400)
         repo_id = self.select()
         state = self.client.get("/api/state")
@@ -73,6 +73,22 @@ class WebTests(unittest.TestCase):
         archive = self.client.post("/api/repos/{0}/export-state".format(repo_id))
         self.assertEqual(archive.status_code, 200)
         self.assertIn("attachment", archive.headers["Content-Disposition"])
+
+    def test_multiple_workspace_paths_and_pause_validation(self):
+        second = Path(self.temp) / "second-root"
+        second.mkdir()
+        repository(second)
+        response = self.client.post("/api/workspace", json={"paths": [self.temp, str(second)], "fetch_remote": False})
+        self.assertEqual(response.status_code, 202)
+        data = response.get_json()
+        self.assertEqual(data["paths"], [self.temp, str(second)])
+        self.assertEqual(len(data["repos"]), 2)
+        repo_id = data["repos"][0]["id"]
+        response = self.client.post("/api/repos/{0}/sync".format(repo_id), json={"paused": True})
+        self.assertTrue(response.get_json()["repo"]["fetch_paused"])
+        self.assertEqual(self.client.post("/api/repos/{0}/sync".format(repo_id), json={"paused": "false"}).status_code, 400)
+        self.assertEqual(self.client.post("/api/repos/missing/sync", json={"paused": True}).status_code, 404)
+        self.assertEqual(self.client.post("/api/workspace", json={"paths": self.temp}).status_code, 400)
 
     def test_page_has_offline_assets_and_no_embedded_workspace_script(self):
         response = self.client.get("/")

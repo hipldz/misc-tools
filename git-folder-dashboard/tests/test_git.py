@@ -39,6 +39,23 @@ class GitTests(unittest.TestCase):
         self.assertFalse(commit_repo(self.repo, "Should fail")["success"])
         self.assertEqual(git(self.repo, "rev-parse", "HEAD"), head)
 
+    def test_directory_bulk_action_only_affects_that_scope_and_subtree(self):
+        for name in ("src/a.txt", "src/nested/b.txt", "src-other/c.txt"):
+            file = self.repo / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(name, encoding="utf-8")
+        status = get_repo_status("repo", self.repo)
+        self.assertTrue(apply_bulk_file_action(self.repo, "untracked", "add_all", status, "src")["success"])
+        status = get_repo_status("repo", self.repo)
+        self.assertEqual({file["path"] for file in status["staged_files"]}, {"src/a.txt", "src/nested/b.txt"})
+        self.assertEqual([file["path"] for file in status["untracked_list"]], ["src-other/c.txt"])
+        (self.repo / "src" / "a.txt").write_text("unstaged edit", encoding="utf-8")
+        status = get_repo_status("repo", self.repo)
+        self.assertTrue(apply_bulk_file_action(self.repo, "staged", "unstage_all", status, "src/nested")["success"])
+        status = get_repo_status("repo", self.repo)
+        self.assertEqual([file["path"] for file in status["staged_files"]], ["src/a.txt"])
+        self.assertEqual((self.repo / "src" / "a.txt").read_text(encoding="utf-8"), "unstaged edit")
+
     def test_explicit_stage_all_commit(self):
         (self.repo / "new.txt").write_text("new", encoding="utf-8")
         self.assertTrue(commit_repo(self.repo, "All", stage_all=True)["success"])

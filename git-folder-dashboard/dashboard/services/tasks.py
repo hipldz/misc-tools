@@ -39,13 +39,13 @@ class TaskRunner:
                 if (task["status"] == "running" and task["generation"] == generation
                         and (task["fetch_remote"] or not fetch_remote)
                         and ids.issubset(set(task["repo_ids"]))
-                        and not any(item["repo_id"] in ids and item["status"] == "error" for item in task["items"])):
+                        and not any(item["repo_id"] in ids and (item["status"] in ("error", "paused") or item.get("pause_requested")) for item in task["items"])):
                     return copy.deepcopy(task)
             task_id = uuid4().hex
             task = {"id": task_id, "generation": generation, "status": "running", "revision": 0,
                     "fetch_remote": fetch_remote, "total": len(ids), "completed": 0, "failed": 0,
                     "started_at": timestamp(), "finished_at": None, "repo_ids": sorted(ids),
-                    "items": [{"repo_id": repo["id"], "name": repo["name"], "status": "queued", "error": ""}
+                    "items": [{"repo_id": repo["id"], "name": repo["name"], "path": repo["path"], "root": repo["root"], "status": "queued", "error": ""}
                               for repo in repos if repo["id"] in ids]}
             self._tasks[task_id] = task
             # Keep running jobs and a bounded history.
@@ -65,12 +65,30 @@ class TaskRunner:
                     self._tasks[task_id]["revision"] += 1
                     return
 
+    def pause_repo(self, repo_id):
+        with self._lock:
+            for task in self._tasks.values():
+                if task["status"] != "running" or not task["fetch_remote"]:
+                    continue
+                for item in task["items"]:
+                    if item["repo_id"] == repo_id:
+                        item["pause_requested"] = True
+                        task["revision"] += 1
+
+    def _pause_requested(self, task_id, repo_id):
+        with self._lock:
+            return any(item["repo_id"] == repo_id and item.get("pause_requested")
+                       for item in self._tasks[task_id]["items"])
+
     def _local(self, task_id, repo_id, generation, fetch_remote):
         if self._closed.is_set():
             raise WorkspaceChanged()
         self._item(task_id, repo_id, status="checking")
         repo = self.workspace.refresh(repo_id, generation)
         error = repo.get("message", "") if repo.get("status") == "error" else ""
+        if not error and fetch_remote and (repo.get("fetch_paused") or self._pause_requested(task_id, repo_id)):
+            self._finish(task_id, repo_id, paused=True)
+            return False
         if not error and fetch_remote and repo.get("has_remote"):
             self._item(task_id, repo_id, status="queued")
             return True
@@ -80,13 +98,16 @@ class TaskRunner:
     def _fetch(self, task_id, repo_id, generation):
         if self._closed.is_set():
             raise WorkspaceChanged()
+        if self._pause_requested(task_id, repo_id):
+            self._finish(task_id, repo_id, paused=True)
+            return
         repo, result = self.workspace.fetch(
             repo_id, generation, lambda status: self._item(task_id, repo_id, status=status), refresh_first=False)
         error = "" if result["success"] else result.get("stderr") or "Fetch failed."
-        self._finish(task_id, repo_id, error)
+        self._finish(task_id, repo_id, error if not result.get("paused") else "", paused=result.get("paused", False))
 
-    def _finish(self, task_id, repo_id, error="", superseded=False):
-        self._item(task_id, repo_id, status="superseded" if superseded else "error" if error else "success", error=error)
+    def _finish(self, task_id, repo_id, error="", superseded=False, paused=False):
+        self._item(task_id, repo_id, status="superseded" if superseded else "paused" if paused else "error" if error else "success", error=error)
         with self._lock:
             self._tasks[task_id]["completed"] += 1
             self._tasks[task_id]["failed"] += int(bool(error))
@@ -131,7 +152,7 @@ class TaskRunner:
 
         def loop():
             while not self._closed.wait(interval):
-                if self.workspace.path:
+                if self.workspace.paths:
                     try:
                         self.start(fetch_remote=True)
                     except WorkspaceChanged:
@@ -143,6 +164,7 @@ class TaskRunner:
         with self._lock:
             self._closed.set()
             coordinators = list(self._coordinators)
+        self.workspace.cancel_fetches()
         for coordinator in coordinators:
             coordinator.join()
         self._executor.shutdown(wait=True)

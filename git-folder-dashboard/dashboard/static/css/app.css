@@ -1018,6 +1018,7 @@ h1 {
   max-width: 180px;
 }
 .repo-toolbar-actions {
+  flex-wrap: wrap;
   margin-left: auto;
   display: flex;
   align-items: center;
@@ -1025,7 +1026,7 @@ h1 {
 }
 .repository-body {
   display: grid;
-  grid-template-columns: 310px minmax(0, 1fr);
+  grid-template-columns: clamp(310px, 30vw, 430px) minmax(0, 1fr);
   flex: 1;
   min-height: 0;
 }
@@ -1062,6 +1063,10 @@ h1 {
   padding-bottom: 8px;
 }
 .file-group-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--sidebar);
   display: flex;
   align-items: center;
   padding: 0 12px 0 8px;
@@ -1086,27 +1091,34 @@ h1 {
 .rotate {
   transform: rotate(90deg);
 }
-.file-directory {
+.file-tree, .tree-children {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.tree-directory-button {
   display: flex;
   align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  padding: 6px 18px 4px 26px;
-  font-size: 10px;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  min-height: 33px;
+  padding: 5px 13px 5px calc(14px + min(var(--depth), 8) * 15px);
+  text-align: left;
+  font-size: 12px;
+  color: var(--text);
 }
-.file-directory .icon {
-  width: 12px;
-  height: 12px;
-}
-.file-directory span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.tree-directory-button:hover { background: var(--soft); }
+.tree-directory-button > .icon:first-child { width: 10px; height: 10px; color: var(--muted); }
+.tree-directory-button > .icon:nth-child(2) { width: 15px; height: 15px; color: var(--warning); }
+.tree-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-count { margin-left: auto; color: var(--muted); font-size: 10px; }
+.tree-tools { display: flex; gap: 3px; }
+.rename-source { color: var(--muted); font-size: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-row {
   display: flex;
   align-items: center;
-  padding: 0 8px 0 23px;
+  padding: 0 8px 0 calc(31px + min(var(--depth), 8) * 15px);
   min-height: 32px;
   border-left: 2px solid transparent;
 }
@@ -1127,7 +1139,8 @@ h1 {
   padding: 7px 0;
   font-size: 11px;
 }
-.file-name > span:last-child {
+.file-name > .tree-name {
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1150,7 +1163,7 @@ h1 {
 }
 .file-actions {
   display: flex;
-  opacity: 0;
+  opacity: .6;
 }
 .file-row:hover .file-actions,
 .file-row:focus-within .file-actions,
@@ -2112,3 +2125,29 @@ h1 {
     transition: none !important;
   }
 }
+
+.root-filter { display: block; padding: 4px 14px 10px; }
+.root-filter select { width: 100%; min-width: 0; padding: 6px 8px; font-size: 11px; }
+.repo-root-heading { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 10px; padding: 14px 10px 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.repo-root-heading .icon { width: 12px; height: 12px; }
+.table-repo-copy { display: inline-flex; flex-direction: column; vertical-align: middle; max-width: 260px; }
+.table-repo-copy small { color: var(--muted); font-size: 10px; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-roots { display: flex; flex-direction: column; gap: 5px; margin-top: 12px; max-height: 260px; overflow: auto; }
+.workspace-root-row { display: flex; align-items: center; gap: 9px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); }
+.workspace-root-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
+.workspace-root-row > .icon { color: var(--muted); flex-shrink: 0; }
+.resume-button { color: var(--accent); }
+.file-name > .icon { width: 13px; height: 13px; color: var(--muted); flex-shrink: 0; }
+.file-status { margin-left: auto; }
+.tree-directory-button:focus-visible, .file-name:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 650px) {
+  .root-filter { grid-column: 1 / -1; padding: 0; }
+  .repo-root-heading { display: none; }
+  .repo-toolbar-actions > [data-action="toggle-sync"] { display: inline-flex; }
+  .workspace-dialog .path-field { flex-wrap: wrap; }
+  .workspace-dialog .path-field input { flex-basis: 100%; }
+}
+
+.tree-directory-row { display: flex; align-items: center; padding-right: 8px; }
+.tree-directory-row > .icon-button { opacity: .6; flex-shrink: 0; }
+.tree-directory-row:hover > .icon-button, .tree-directory-row:focus-within > .icon-button { opacity: 1; }

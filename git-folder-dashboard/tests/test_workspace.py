@@ -15,7 +15,7 @@ class WorkspaceTests(unittest.TestCase):
         self.temp = tempfile.mkdtemp(prefix="gfd-workspace-")
         self.repo = repository(self.temp)
         self.workspace = Workspace()
-        self.workspace.select(self.temp)
+        self.workspace.select([self.temp])
         self.repo_id = self.workspace.snapshot()["repos"][0]["id"]
         self.runner = TaskRunner(self.workspace, workers=2)
 
@@ -28,11 +28,97 @@ class WorkspaceTests(unittest.TestCase):
         generation = self.workspace.generation
         repo = self.workspace.snapshot()["repos"][0]
         self.workspace.save(repo, generation, fetched_at="2026-01-01T00:00:00+00:00")
-        second = self.workspace.select(self.temp)
+        second = self.workspace.select([self.temp])
         self.assertEqual(second["repos"][0]["id"], self.repo_id)
         self.assertEqual(second["repos"][0]["fetched_at"], "2026-01-01T00:00:00+00:00")
         with self.assertRaises(WorkspaceChanged):
             self.workspace.save(repo, generation)
+
+    def test_multiple_roots_and_individual_repositories_are_deduplicated(self):
+        roots = [Path(self.temp) / name for name in ("first", "second")]
+        for root in roots:
+            root.mkdir()
+            repository(root, "same-name")
+        snapshot = self.workspace.select([str(roots[0]), str(roots[1]), str(roots[0] / "same-name"), str(roots[0])])
+        self.assertEqual(len(snapshot["paths"]), 3)
+        self.assertEqual(len(snapshot["repos"]), 2)
+        self.assertEqual(len({repo["id"] for repo in snapshot["repos"]}), 2)
+        self.assertEqual({repo["root"] for repo in snapshot["repos"]}, {str(root) for root in roots})
+        generation = snapshot["generation"]
+        with self.assertRaises(ValueError):
+            self.workspace.select([str(roots[0]), str(roots[1] / "missing")])
+        self.assertEqual(self.workspace.generation, generation)
+        self.assertEqual(len(self.workspace.snapshot()["repos"]), 2)
+        self.workspace.select([str(roots[1])])
+        self.assertEqual(len(self.workspace.snapshot()["repos"]), 1)
+
+    def test_paused_repository_skips_fetch_but_still_checks_local_changes(self):
+        git(self.repo, "remote", "add", "origin", "unused")
+        self.workspace.set_fetch_paused(self.repo_id, True)
+        (self.repo / "README.md").write_text("local change", encoding="utf-8")
+        with patch("dashboard.services.workspace.run_git") as fetch:
+            self.runner.start(fetch_remote=True)
+            task = wait_tasks(self.runner)[0]
+            fetch.assert_not_called()
+        self.assertEqual(task["completed"], 1)
+        self.assertEqual(task["failed"], 0)
+        self.assertEqual(task["items"][0]["status"], "paused")
+        self.assertTrue(self.workspace.snapshot()["repos"][0]["dirty"])
+        self.assertTrue(self.workspace.select([self.temp])["repos"][0]["fetch_paused"])
+
+    def test_pause_cancels_in_flight_fetch_and_resume_starts_a_new_task(self):
+        git(self.repo, "remote", "add", "origin", "unused")
+        started = threading.Event()
+
+        def fetch(path, args, cancel=None):
+            started.set()
+            self.assertTrue(cancel.wait(3))
+            return {"success": False, "stderr": "cancelled", "cancelled": True}
+
+        with patch("dashboard.services.workspace.run_git", side_effect=fetch):
+            first = self.runner.start(fetch_remote=True)
+            self.assertTrue(started.wait(3))
+            begin = time.monotonic()
+            self.workspace.set_fetch_paused(self.repo_id, True)
+            self.runner.pause_repo(self.repo_id)
+            task = wait_tasks(self.runner)[0]
+            self.assertLess(time.monotonic() - begin, 1)
+        self.assertEqual(task["items"][0]["status"], "paused")
+        self.assertEqual(task["failed"], 0)
+        self.assertFalse(self.workspace.snapshot()["repos"][0].get("fetch_error"))
+        self.workspace.set_fetch_paused(self.repo_id, False)
+        with patch("dashboard.services.workspace.run_git", return_value={"success": True, "stderr": ""}):
+            second = self.runner.start(fetch_remote=True)
+            self.assertNotEqual(first["id"], second["id"])
+            self.assertEqual(wait_tasks(self.runner)[0]["items"][0]["status"], "success")
+
+    def test_saved_pause_preferences_apply_before_initial_fetch(self):
+        other = Workspace()
+        snapshot = other.select([self.temp], paused_paths=[str(self.repo)])
+        self.assertTrue(snapshot["repos"][0]["fetch_paused"])
+
+    def test_resume_does_not_reuse_a_task_with_a_requested_pause(self):
+        git(self.repo, "remote", "add", "origin", "unused")
+        entered, released = threading.Event(), threading.Event()
+
+        def fetch(path, args, cancel=None):
+            entered.set()
+            self.assertTrue(cancel.wait(3))
+            self.assertTrue(released.wait(3))
+            return {"success": False, "stderr": "cancelled", "cancelled": True}
+
+        with patch("dashboard.services.workspace.run_git", side_effect=fetch):
+            first = self.runner.start(fetch_remote=True)
+            self.assertTrue(entered.wait(3))
+            self.workspace.set_fetch_paused(self.repo_id, True)
+            self.runner.pause_repo(self.repo_id)
+            self.workspace.set_fetch_paused(self.repo_id, False)
+            second = self.runner.start(fetch_remote=True)
+            self.assertNotEqual(first["id"], second["id"])
+            self.workspace.set_fetch_paused(self.repo_id, True)
+            self.runner.pause_repo(self.repo_id)
+            released.set()
+            wait_tasks(self.runner)
 
     def test_failed_fetch_keeps_local_changes_and_does_not_claim_remote_freshness(self):
         git(self.repo, "remote", "add", "origin", str(Path(self.temp) / "missing.git"))
@@ -57,15 +143,15 @@ class WorkspaceTests(unittest.TestCase):
     def test_worktree_git_file_is_discovered(self):
         worktree = Path(self.temp) / "linked"
         git(self.repo, "worktree", "add", "-b", "feature", str(worktree))
-        self.workspace.select(self.temp)
+        self.workspace.select([self.temp])
         self.assertEqual(len(self.workspace.snapshot()["repos"]), 2)
 
     def test_manual_discovery_preserves_generation_until_membership_changes(self):
         generation = self.workspace.generation
-        self.workspace.select(self.temp, preserve_generation=True)
+        self.workspace.select([self.temp], preserve_generation=True)
         self.assertEqual(self.workspace.generation, generation)
         repository(self.temp, "new-repo")
-        self.workspace.select(self.temp, preserve_generation=True)
+        self.workspace.select([self.temp], preserve_generation=True)
         self.assertGreater(self.workspace.generation, generation)
 
     def test_all_local_checks_finish_before_network_fetch_starts(self):
@@ -81,7 +167,7 @@ class WorkspaceTests(unittest.TestCase):
             return {}, {"success": True}
 
         repository(self.temp, "another")
-        self.workspace.select(self.temp)
+        self.workspace.select([self.temp])
         with patch.object(self.workspace, "refresh", side_effect=inspect), patch.object(self.workspace, "fetch", side_effect=fetch):
             self.runner.start(fetch_remote=True)
             wait_tasks(self.runner)
@@ -99,7 +185,7 @@ class WorkspaceTests(unittest.TestCase):
         for index in range(3):
             path = Path(self.temp) / ("repo" + str(index))
             (path / ".git").mkdir(parents=True)
-        self.workspace.select(self.temp)
+        self.workspace.select([self.temp])
         active = [0, 0]
         gate = threading.Event()
         started = threading.Event()
@@ -159,7 +245,7 @@ class WorkspaceTests(unittest.TestCase):
             self.assertTrue(entered.wait(2))
             other = Path(self.temp) / "other"
             other.mkdir()
-            self.workspace.select(other)
+            self.workspace.select([str(other)])
             gate.set()
             self.assertEqual(wait_tasks(self.runner)[0]["status"], "superseded")
         self.assertEqual(self.workspace.snapshot()["repos"], [])

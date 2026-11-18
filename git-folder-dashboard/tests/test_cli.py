@@ -40,8 +40,11 @@ class CliTests(unittest.TestCase):
         help_text = build_parser().format_help()
         for option in ("--no-open", "--default-path", "--version"):
             self.assertIn(option, help_text)
-        self.assertEqual(parse_args([]).default_path, "")
-        self.assertEqual(parse_args(["--default-path", "."]).default_path, ".")
+        self.assertEqual(parse_args([]).default_paths, [])
+        self.assertEqual(parse_args(["--default-path", "."]).default_paths, ["."])
+
+    def test_multiple_default_paths(self):
+        self.assertEqual(parse_args(["--default-path", "one", "--default-path", "two"]).default_paths, ["one", "two"])
 
     def test_version_exits_successfully(self):
         for option in ("--version", "-V"):
