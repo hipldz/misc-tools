@@ -2,6 +2,7 @@ import { request, post } from "./api.js";
 import {
   state,
   activeRepo,
+  automaticFetchEnabled,
   taskItem,
   applySnapshot,
   mergeRepo,
@@ -16,6 +17,7 @@ let pollTimer;
 let polling = false;
 let previewController;
 const checkedAt = {};
+const quietRefreshes = new Set();
 
 function rememberDrafts() {
   savePreference("drafts", state.drafts);
@@ -166,21 +168,43 @@ async function refreshRepo(
   const repo = state.repos.find((repo) => repo.id === repoId);
   if (!repo || state.busy[repoId] || taskItem(repoId)) return;
   const generation = state.generation;
-  if (quiet && Date.now() - (checkedAt[repoId] || 0) < 1500) return;
-  checkedAt[repoId] = Date.now();
-  state.busy[repoId] = "refresh";
-  render();
+  const instanceId = state.instanceId;
+  const now = Date.now();
+  if (
+    quiet &&
+    (quietRefreshes.has(repoId) || now - (checkedAt[repoId] || 0) < 1500)
+  )
+    return;
+  checkedAt[repoId] = now;
+  if (quiet) quietRefreshes.add(repoId);
+  else {
+    state.busy[repoId] = "refresh";
+    render();
+  }
   try {
     const data = await post(`/api/repos/${repoId}/refresh`);
+    if (state.generation !== generation || state.instanceId !== instanceId) return;
     mergeRepo(data.repo, generation);
-    if (state.generation !== generation) return;
-    reconcileSelection(data.repo);
-    if (state.errors[repoId]?.action === "refresh") delete state.errors[repoId];
-    loadPreview(repoId, state.selections[repoId], true);
-    if (fetchIfStale && !data.repo.fetch_paused && data.repo.has_remote && remoteStale(data.repo))
+    const updated = state.repos.find((item) => item.id === repoId);
+    if (!quiet || !state.busy[repoId]) {
+      if (state.errors[repoId]?.action === "refresh") delete state.errors[repoId];
+      reconcileSelection(updated);
+      loadPreview(repoId, state.selections[repoId], true);
+    }
+    if (
+      fetchIfStale &&
+      automaticFetchEnabled() &&
+      !updated.fetch_paused &&
+      updated.has_remote &&
+      remoteStale(updated)
+    )
       await fetchRepo(repoId);
   } catch (error) {
-    if (state.generation === generation)
+    if (
+      state.generation === generation &&
+      state.instanceId === instanceId &&
+      (!quiet || !state.busy[repoId])
+    )
       state.errors[repoId] = {
         scope: "repo",
         action: "refresh",
@@ -188,7 +212,8 @@ async function refreshRepo(
         retry: () => refreshRepo(repoId),
       };
   } finally {
-    delete state.busy[repoId];
+    if (quiet) quietRefreshes.delete(repoId);
+    else if (state.instanceId === instanceId) delete state.busy[repoId];
     render();
   }
 }
@@ -358,7 +383,10 @@ async function openWorkspace(paths) {
   state.workspaceError = "";
   render();
   try {
-    const data = await post("/api/workspace", { paths, paused_paths: readPreference("pausedRepoPaths", []), fetch_remote: true });
+    const data = await post("/api/workspace", {
+      paths,
+      paused_paths: readPreference("pausedRepoPaths", []),
+    });
     if (epoch !== workspaceEpoch) return;
     applySnapshot(data);
     if (state.repos.some((repo) => repo.id === previousId))
@@ -464,7 +492,7 @@ async function handleAction(button) {
       break;
     case "toggle-sync": {
       const target = state.repos.find(item => item.id === id);
-      if (!target) break;
+      if (!target || !automaticFetchEnabled()) break;
       const generation = state.generation;
       try {
         const data = await post(`/api/repos/${id}/sync`, { paused: !target.fetch_paused });
@@ -476,7 +504,7 @@ async function handleAction(button) {
         else pausedPaths.delete(data.repo.path);
         savePreference("pausedRepoPaths", [...pausedPaths]);
         render();
-        if (!data.repo.fetch_paused) await fetchRepo(id);
+        if (!data.repo.fetch_paused && automaticFetchEnabled()) await fetchRepo(id);
         poll();
       } catch (error) {
         state.connectionError = error.message;

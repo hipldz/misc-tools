@@ -131,7 +131,7 @@ class Workspace:
             for event in self._fetch_cancel.values():
                 event.set()
 
-    def fetch(self, repo_id, generation, progress=None, refresh_first=True):
+    def fetch(self, repo_id, generation, progress=None, refresh_first=True, *, ignore_paused=False):
         with self.repo_lock(repo_id):
             if refresh_first:
                 repo = self.refresh(repo_id, generation)
@@ -140,14 +140,14 @@ class Workspace:
                 with self._lock:
                     repo = copy.deepcopy(self._repos[repo_id])
             with self._lock:
-                if self._repos[repo_id]["fetch_paused"]:
+                if not ignore_paused and self._repos[repo_id]["fetch_paused"]:
                     return repo, {"success": True, "skipped": True, "paused": True}
             if repo["status"] == "error":
                 return repo, {"success": False, "stderr": repo["message"]}
             if not repo["has_remote"]:
                 return repo, {"success": True, "stderr": "", "skipped": True}
             with self._lock:
-                if self._repos[repo_id]["fetch_paused"]:
+                if not ignore_paused and self._repos[repo_id]["fetch_paused"]:
                     return repo, {"success": True, "skipped": True, "paused": True}
                 cancel = threading.Event()
                 self._fetch_cancel[repo_id] = cancel

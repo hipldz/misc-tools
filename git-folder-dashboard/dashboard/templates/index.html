@@ -77,6 +77,12 @@
         <path d="M12 5v14M5 12h14" />
       </symbol>
       <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
+      <symbol id="i-tree-expand" viewBox="0 0 24 24">
+        <path d="m8 8 4-4 4 4m-8 8 4 4 4-4" />
+      </symbol>
+      <symbol id="i-tree-collapse" viewBox="0 0 24 24">
+        <path d="m8 5 4 4 4-4m-8 14 4-4 4 4" />
+      </symbol>
       <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" /></symbol>
       <symbol id="i-file" viewBox="0 0 24 24">
         <path d="M14 3H5v18h14V8Zm0 0v6h5M8 13h8m-8 4h5" />
@@ -124,15 +130,19 @@
             width="30"
             height="30"
             alt=""
-          /><span>Git Folder<span class="brand-caption">DASHBOARD</span></span>
+          /><span>Git Folder Dashboard</span>
         </button>
         <button
           id="workspaceButton"
           class="workspace-switch"
           data-action="workspace"
         >
-          <span id="workspaceName"></span><span id="workspacePath"></span
-          ><svg class="icon"><use href="#i-chevron" /></svg>
+          <svg class="icon workspace-icon" aria-hidden="true"><use href="#i-folder" /></svg>
+          <span class="workspace-copy">
+            <span id="workspaceName"></span>
+            <span id="workspacePath"></span>
+          </span>
+          <svg class="icon workspace-chevron" aria-hidden="true"><use href="#i-chevron" /></svg>
         </button>
         <div class="topbar-actions">
           <button

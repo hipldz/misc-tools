@@ -11,7 +11,12 @@ from .services.snapshots import export_working_tree_snapshot, import_working_tre
 
 def register_routes(app, workspace, tasks, version):
     def state_payload():
-        return dict(workspace.snapshot(), tasks=tasks.snapshot(), success=True, instance_id=app.config["INSTANCE_ID"])
+        return dict(workspace.snapshot(), tasks=tasks.snapshot(), success=True,
+                    instance_id=app.config["INSTANCE_ID"], sync_interval=app.config["SYNC_INTERVAL"])
+
+    def start_task(fetch_remote, repo_ids=None):
+        return tasks.start(fetch_remote=fetch_remote, repo_ids=repo_ids,
+                           ignore_paused=fetch_remote and app.config["SYNC_INTERVAL"] == 0)
 
     @app.route("/")
     def index():
@@ -33,7 +38,7 @@ def register_routes(app, workspace, tasks, version):
         if not isinstance(paused_paths, list) or not all(isinstance(path, str) for path in paused_paths):
             raise ValueError("paused_paths must be a list of paths.")
         workspace.select(payload.get("paths"), paused_paths=paused_paths)
-        tasks.start(fetch_remote=bool(payload.get("fetch_remote", True)))
+        start_task(fetch_remote=bool(payload.get("fetch_remote", app.config["SYNC_INTERVAL"] > 0)))
         return jsonify(state_payload()), 202
 
     @app.route("/api/workspace/refresh", methods=["POST"])
@@ -42,7 +47,7 @@ def register_routes(app, workspace, tasks, version):
             raise ValueError("Select a workspace first.")
         payload = read_json_body()
         workspace.select(workspace.paths, preserve_generation=True)
-        task = tasks.start(fetch_remote=bool(payload.get("fetch_remote", False)))
+        task = start_task(fetch_remote=bool(payload.get("fetch_remote", False)))
         return jsonify(dict(state_payload(), task=task)), 202
 
     @app.route("/api/select-folder", methods=["POST"])
@@ -59,7 +64,7 @@ def register_routes(app, workspace, tasks, version):
 
     @app.route("/api/repos/<repo_id>/fetch", methods=["POST"])
     def fetch(repo_id):
-        return jsonify(success=True, task=tasks.start(fetch_remote=True, repo_ids=[repo_id])), 202
+        return jsonify(success=True, task=start_task(fetch_remote=True, repo_ids=[repo_id])), 202
 
     @app.route("/api/repos/<repo_id>/sync", methods=["POST"])
     def pause_fetch(repo_id):

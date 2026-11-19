@@ -1,46 +1,56 @@
 :root {
   color-scheme: light;
-  --canvas: #f7f8fa;
+  --canvas: #edf1f7;
   --surface: #fff;
-  --sidebar: #fbfcfd;
-  --soft: #f2f4f7;
-  --text: #202735;
-  --muted: #7b8494;
-  --line: #e6e9ef;
-  --line-strong: #d3d9e2;
-  --accent: #24765f;
-  --accent-hover: #1c624f;
-  --accent-soft: #eaf4ef;
-  --orange: #ed6849;
-  --warning: #a77626;
-  --warning-soft: #fcf4e5;
-  --danger: #c64c4c;
-  --danger-soft: #fdf0f0;
-  --added: #edf8f0;
-  --removed: #fff0ef;
-  --shadow: 0 12px 36px #25304414;
+  --sidebar: #f6f8fc;
+  --soft: #eef2f8;
+  --text: #19263a;
+  --muted: #526179;
+  --line: #dbe3ed;
+  --line-strong: #c6d1df;
+  --accent: #444cb3;
+  --accent-hover: #343b99;
+  --accent-soft: #eceeff;
+  --on-accent: #fff;
+  --success: #1b6956;
+  --success-soft: #e8f5ef;
+  --orange: #cf593e;
+  --warning: #825911;
+  --warning-soft: #fff3dc;
+  --danger: #a63b42;
+  --danger-soft: #fff0f0;
+  --added: #eaf7f0;
+  --removed: #fff0f1;
+  --shadow: 0 14px 40px #2237511f;
+  --panel-shadow: 0 1px 2px #253b5212;
+  --rail-width: 248px;
   --mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #171b22;
-  --surface: #1c212a;
-  --sidebar: #191e26;
-  --soft: #252c37;
-  --text: #e2e7ee;
-  --muted: #8d99aa;
-  --line: #2b3340;
-  --line-strong: #3c4655;
-  --accent: #79c6a7;
-  --accent-hover: #91d5ba;
-  --accent-soft: #223d33;
-  --warning: #dbb675;
-  --warning-soft: #3a3021;
-  --danger: #ee9393;
-  --danger-soft: #3c292f;
-  --added: #20392d;
-  --removed: #3c272d;
-  --shadow: 0 12px 36px #0004;
+  --canvas: #121a27;
+  --surface: #1c2637;
+  --sidebar: #172132;
+  --soft: #253248;
+  --text: #edf1fa;
+  --muted: #aab8ce;
+  --line: #314057;
+  --line-strong: #435471;
+  --accent: #b7baff;
+  --accent-hover: #d0d1ff;
+  --accent-soft: #303659;
+  --on-accent: #131c39;
+  --success: #98dec4;
+  --success-soft: #22443e;
+  --orange: #ff9279;
+  --warning: #eac078;
+  --warning-soft: #403524;
+  --danger: #ffa8ae;
+  --danger-soft: #452e3c;
+  --added: #203e37;
+  --removed: #3d2938;
+  --shadow: 0 14px 40px #080c1870;
+  --panel-shadow: 0 1px 2px #080c1850;
 }
 * {
   box-sizing: border-box;
@@ -80,7 +90,7 @@ button {
 }
 button:disabled {
   cursor: not-allowed;
-  opacity: 0.45;
+  opacity: .58;
 }
 button,
 a,
@@ -160,9 +170,6 @@ summary {
   background: var(--surface);
   font-size: 12px;
   font-weight: 550;
-  transition:
-    background 0.12s,
-    border-color 0.12s;
 }
 .button:hover:not(:disabled) {
   background: var(--soft);
@@ -170,12 +177,18 @@ summary {
 }
 .button.primary {
   background: var(--accent);
-  color: var(--surface);
+  color: var(--on-accent);
   border-color: var(--accent);
 }
 .button.primary:hover:not(:disabled) {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
+}
+.button:disabled,
+.button.primary:disabled {
+  color: var(--muted);
+  background: var(--soft);
+  border-color: var(--line);
 }
 .button.subtle {
   background: transparent;
@@ -236,7 +249,7 @@ summary.icon-button:hover {
   height: 100dvh;
   min-height: 480px;
   display: grid;
-  grid-template: 64px minmax(0, 1fr) 28px / 244px minmax(0, 1fr);
+  grid-template: 64px minmax(0, 1fr) 32px / var(--rail-width) minmax(0, 1fr);
   overflow: hidden;
 }
 .topbar {
@@ -249,52 +262,63 @@ summary.icon-button:hover {
   z-index: 20;
 }
 .brand {
-  width: 244px;
-  flex: 0 0 244px;
+  width: var(--rail-width);
+  flex: 0 0 var(--rail-width);
   display: flex;
   align-items: center;
   gap: 10px;
   text-align: left;
-  padding-left: 22px;
-  font-size: 17px;
+  padding-left: 20px;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: -0.4px;
-}
-.brand-caption {
-  display: block;
-  font-size: 8px;
-  line-height: 1.3;
-  letter-spacing: 2.7px;
-  color: var(--muted);
-  font-weight: 600;
-  margin-top: 1px;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
 }
 .workspace-switch {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 14px;
+  grid-template-columns: 30px minmax(0, 1fr) 14px;
   align-items: center;
   gap: 10px;
   min-width: 0;
-  padding: 7px 16px 7px 24px;
+  max-width: min(400px, 42vw);
+  padding: 5px 9px;
+  margin-left: 15px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
   text-align: left;
+  background: var(--sidebar);
 }
 #workspaceName {
-  font-weight: 600;
+  display: block;
+  font-weight: 650;
+  font-size: 13px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 #workspacePath {
+  display: block;
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 10px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  max-width: 240px;
 }
 .workspace-switch > .icon {
-  width: 12px;
-  height: 12px;
+  justify-self: center;
   color: var(--muted);
+}
+.workspace-switch:hover {
+  border-color: var(--line-strong);
+  background: var(--soft);
+}
+.workspace-switch .workspace-icon {
+  width: 16px;
+  color: var(--accent);
+}
+.workspace-switch .workspace-chevron {
+  width: 12px;
   transform: rotate(90deg);
 }
 .topbar-actions {
@@ -328,7 +352,7 @@ summary.icon-button:hover {
   min-height: 0;
   border-right: 1px solid var(--line);
   background: var(--sidebar);
-  padding: 18px 12px 12px;
+  padding: 18px 13px 12px;
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -358,9 +382,9 @@ summary.icon-button:hover {
   display: flex;
   align-items: center;
   gap: 7px;
-  margin: 26px 10px 12px;
-  font-size: 11px;
-  font-weight: 600;
+  margin: 23px 8px 10px;
+  font-size: 12px;
+  font-weight: 650;
   color: var(--muted);
 }
 .sidebar-heading > .icon-button {
@@ -403,7 +427,7 @@ summary.icon-button:hover {
 .search-field input {
   width: 100%;
   min-width: 0;
-  font-size: 11px;
+  font-size: 12px;
   padding: 8px 0;
   background: none;
   border: 0;
@@ -412,19 +436,20 @@ summary.icon-button:hover {
 }
 .filter-tabs {
   display: flex;
-  gap: 2px;
-  padding: 13px 5px 10px;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 12px 4px 8px;
 }
 .filter-tabs button {
-  border-radius: 5px;
-  padding: 4px 9px;
+  border-radius: 6px;
+  padding: 5px 8px;
   font-size: 11px;
   color: var(--muted);
 }
 .filter-tabs button.active {
-  color: var(--text);
-  background: var(--soft);
-  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 650;
 }
 .filter-tabs button:hover {
   background: var(--soft);
@@ -439,9 +464,9 @@ summary.icon-button:hover {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 11px 10px;
-  border-radius: 7px;
+  gap: 9px;
+  padding: 7px 9px;
+  border-radius: 8px;
   margin-bottom: 3px;
   text-align: left;
   min-width: 0;
@@ -451,9 +476,8 @@ summary.icon-button:hover {
   background: var(--soft);
 }
 .repo-item.active {
-  background: var(--surface);
-  border-color: var(--line);
-  box-shadow: 0 2px 5px #25304405;
+  background: var(--accent-soft);
+  border-color: var(--accent-soft);
 }
 .repo-icon {
   display: grid;
@@ -465,6 +489,7 @@ summary.icon-button:hover {
   color: var(--muted);
   background: var(--surface);
   position: relative;
+  flex: 0 0 30px;
 }
 .repo-icon::after {
   content: "";
@@ -477,7 +502,7 @@ summary.icon-button:hover {
   box-shadow: 0 0 0 2px var(--sidebar);
 }
 .repo-icon.clean::after {
-  background: var(--accent);
+  background: var(--success);
 }
 .repo-icon.modified::after {
   background: #d4a34f;
@@ -501,14 +526,14 @@ summary.icon-button:hover {
   white-space: nowrap;
 }
 .repo-item-copy strong {
-  font-weight: 550;
-  font-size: 12px;
+  font-weight: 600;
+  font-size: 13px;
 }
 .repo-item-copy small {
   color: var(--muted);
   font-family: var(--mono);
-  font-size: 10px;
-  margin-top: 3px;
+  font-size: 11px;
+  margin-top: 2px;
 }
 .repo-item.active strong {
   color: var(--accent);
@@ -556,8 +581,8 @@ summary.icon-button:hover {
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 7px 4px;
-  font-size: 11px;
+  padding: 8px 4px;
+  font-size: 12px;
   color: var(--muted);
   text-align: left;
 }
@@ -598,7 +623,7 @@ summary.icon-button:hover {
 }
 .overview-view,
 .folders-view {
-  padding: 32px 36px;
+  padding: 36px clamp(24px, 3.3vw, 52px);
   max-width: 1600px;
   margin: 0 auto;
 }
@@ -624,81 +649,92 @@ p {
   margin: 0;
 }
 h1 {
-  font-size: 25px;
-  font-weight: 650;
-  letter-spacing: -0.7px;
-  line-height: 1.4;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.8px;
+  line-height: 1.23;
 }
 .page-heading p {
   color: var(--muted);
   margin-top: 8px;
   font-size: 12px;
 }
-.workspace-tag {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  border: 1px solid var(--line);
-  padding: 5px 10px;
-  background: var(--surface);
-  border-radius: 6px;
-  color: var(--muted);
-  font-size: 11px;
-}
-.workspace-tag .icon {
-  width: 13px;
-}
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 28px;
+  gap: 13px;
+  margin-bottom: 26px;
 }
 .stat-card {
+  --stat-color: var(--accent);
+  --stat-fill: var(--accent-soft);
   display: block;
-  padding: 17px 20px 15px;
+  min-width: 0;
+  padding: 15px 17px 13px;
   text-align: left;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 12px;
+  box-shadow: var(--panel-shadow);
+  transition: background .15s, border-color .15s;
 }
 .stat-card:hover {
   border-color: var(--line-strong);
-  transform: translateY(-1px);
+  background: var(--sidebar);
 }
 .stat-card.selected {
-  border-color: var(--accent);
+  border-color: var(--stat-color);
+  background: var(--stat-fill);
 }
 .stat-label {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: var(--muted);
-  font-size: 11px;
-  gap: 6px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 550;
+  gap: 8px;
 }
 .stat-label .icon {
-  width: 15px;
+  width: 17px;
+  height: 17px;
 }
 .stat-card strong {
-  font-size: 30px;
-  font-weight: 550;
+  font-size: 33px;
+  font-weight: 650;
   letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
   display: block;
-  margin-top: 12px;
-  line-height: 1.4;
+  margin-top: 6px;
+  line-height: 1.15;
 }
-.stat-card strong span {
-  font-size: 10px;
-  letter-spacing: 0;
-  color: var(--muted);
-  margin-left: 8px;
-  font-weight: 400;
+.stat-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  background: var(--stat-fill);
+  color: var(--stat-color);
+}
+.stat-card[data-filter="modified"] {
+  --stat-color: var(--warning);
+  --stat-fill: var(--warning-soft);
+}
+.stat-card[data-filter="push"] {
+  --stat-color: var(--success);
+  --stat-fill: var(--success-soft);
+}
+.stat-card[data-filter="pull"] {
+  --stat-color: var(--muted);
+  --stat-fill: var(--soft);
 }
 .overview-table-card {
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 12px;
+  box-shadow: var(--panel-shadow);
   overflow: hidden;
 }
 .section-heading {
@@ -712,11 +748,11 @@ h1 {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 650;
 }
 .section-heading > .muted {
-  font-size: 10px;
+  font-size: 12px;
 }
 .table-scroll {
   overflow: auto;
@@ -726,13 +762,13 @@ h1 {
   text-align: left;
   width: 100%;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 13px;
 }
 .repo-table th {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
-  font-weight: 500;
-  padding: 10px 16px;
+  font-weight: 650;
+  padding: 11px 16px;
   background: var(--sidebar);
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
@@ -742,7 +778,7 @@ h1 {
   padding-left: 22px;
 }
 .repo-table td {
-  padding: 17px 16px;
+  padding: 11px 16px;
   border-bottom: 1px solid var(--line);
 }
 .repo-table tr:last-child td {
@@ -764,22 +800,41 @@ h1 {
 .repo-table td:last-child .icon {
   width: 13px;
 }
+.table-repo-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0;
+  max-width: 100%;
+  text-align: left;
+}
+.table-repo-button:hover strong {
+  color: var(--accent);
+}
 .table-repo-icon {
   display: inline-grid;
   place-items: center;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  width: 27px;
-  height: 28px;
-  margin-right: 10px;
-  color: var(--muted);
+  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  background: var(--soft);
+  color: var(--accent);
 }
 .table-repo-icon .icon {
   width: 14px;
 }
 .branch-name {
+  display: inline-block;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--soft);
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
 }
 .badge {
@@ -789,9 +844,9 @@ h1 {
   white-space: nowrap;
   line-height: 18px;
   padding: 2px 7px;
-  border-radius: 5px;
-  font-size: 10px;
-  font-weight: 500;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 550;
   background: var(--soft);
   color: var(--muted);
 }
@@ -820,12 +875,12 @@ h1 {
 .clean-label {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .clean-label .icon {
-  color: var(--accent);
+  color: var(--success);
   width: 13px;
 }
 .task-label {
@@ -850,21 +905,25 @@ h1 {
   color: var(--muted);
 }
 .empty-state > .icon {
-  width: 32px;
-  height: 32px;
-  stroke-width: 1.2;
-  opacity: 0.5;
-  margin-bottom: 15px;
+  width: 48px;
+  height: 48px;
+  padding: 12px;
+  border-radius: 13px;
+  background: var(--soft);
+  color: var(--accent);
+  stroke-width: 1.5;
+  margin-bottom: 14px;
 }
 .empty-state h3 {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--text);
 }
 .empty-state p {
-  font-size: 11px;
-  max-width: 330px;
-  margin-top: 8px;
-  line-height: 1.8;
+  font-size: 12px;
+  max-width: 310px;
+  margin-top: 7px;
+  line-height: 1.65;
 }
 .welcome {
   min-height: calc(100dvh - 190px);
@@ -896,30 +955,24 @@ h1 {
   color: var(--muted);
   line-height: 1.9;
 }
-.welcome-note {
-  margin-top: 40px;
-  font-size: 9px;
-  color: var(--muted);
-  letter-spacing: 2px;
-}
 .repository-view {
   height: 100%;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--surface);
+  padding: 16px 22px 18px;
+  gap: 12px;
 }
 .repo-header {
-  padding: 20px 28px 17px;
-  border-bottom: 1px solid var(--line);
+  padding: 0 2px;
 }
 .repo-breadcrumb {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
-  margin-bottom: 15px;
+  margin-bottom: 6px;
 }
 .repo-breadcrumb button {
   padding: 0;
@@ -938,17 +991,47 @@ h1 {
   align-items: center;
   justify-content: space-between;
 }
-.repo-title-row > div:first-child {
+.repo-breadcrumb span,
+.repo-identity-copy {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.repo-breadcrumb button {
+  flex-shrink: 0;
+}
+.repo-identity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   min-width: 0;
 }
+.repo-title-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 8px;
+}
+.repo-title-icon .icon {
+  width: 18px;
+  height: 18px;
+}
 .repo-title-row h1 {
-  font-size: 24px;
+  font-size: 22px;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .repo-path {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--muted);
   font-family: var(--mono);
-  margin-top: 4px;
+  margin-top: 2px;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -966,11 +1049,11 @@ h1 {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  column-gap: 22px;
+  column-gap: 16px;
   row-gap: 5px;
-  margin-top: 16px;
+  margin-top: 5px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 .freshness > span {
   display: inline-flex;
@@ -985,16 +1068,21 @@ h1 {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 22px;
-  border-bottom: 1px solid var(--line);
-  background: var(--sidebar);
-  min-height: 59px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface);
+  min-height: 52px;
+  box-shadow: var(--panel-shadow);
 }
 .branch-select {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
+  background: var(--soft);
+  border-radius: 7px;
+  padding: 2px 8px;
 }
 .branch-select > .icon {
   color: var(--accent);
@@ -1024,52 +1112,85 @@ h1 {
   align-items: center;
   gap: 7px;
 }
+.repo-toolbar-actions > .menu {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+.repo-fetch-actions {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+}
 .repository-body {
   display: grid;
-  grid-template-columns: clamp(310px, 30vw, 430px) minmax(0, 1fr);
+  grid-template-columns: clamp(290px, 29vw, 408px) minmax(0, 1fr);
+  gap: 12px;
   flex: 1;
   min-height: 0;
 }
 .changes-pane {
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--line);
   min-height: 0;
   min-width: 0;
 }
+.changes-pane,
+.diff-pane {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--panel-shadow);
+}
 .pane-heading {
-  padding: 13px 18px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--line);
+  border-radius: 12px 12px 0 0;
   min-height: 47px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
+  flex-shrink: 0;
 }
 .changes-list {
   flex: 1;
   min-height: 50px;
   overflow: auto;
-  padding: 9px 0 20px;
+  padding: 8px 6px 12px;
 }
 .changes-list .empty-state {
   min-height: 200px;
   padding: 30px 22px;
 }
 .changes-list .empty-state p {
-  font-size: 10px;
+  font-size: 12px;
 }
 .file-group {
-  padding-bottom: 8px;
+  --scope-color: var(--accent);
+  --scope-fill: var(--accent-soft);
+  --tree-step: 15px;
+  --action-size: 27px;
+  margin-bottom: 6px;
+  padding-bottom: 4px;
+}
+.file-group[data-scope="staged"] {
+  --scope-color: var(--success);
+  --scope-fill: var(--success-soft);
+}
+.file-group[data-scope="unstaged"] {
+  --scope-color: var(--warning);
+  --scope-fill: var(--warning-soft);
 }
 .file-group-heading {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
   background: var(--sidebar);
   display: flex;
   align-items: center;
-  padding: 0 12px 0 8px;
+  padding: 0 5px 0 3px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
   min-height: 34px;
 }
 .section-toggle {
@@ -1079,9 +1200,13 @@ h1 {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 650;
   padding: 5px;
+}
+.section-toggle .count {
+  color: var(--scope-color);
+  background: var(--scope-fill);
 }
 .section-toggle .icon {
   width: 11px;
@@ -1091,10 +1216,31 @@ h1 {
 .rotate {
   transform: rotate(90deg);
 }
-.file-tree, .tree-children {
+.file-tree,
+.tree-children {
   list-style: none;
   padding: 0;
   margin: 0;
+}
+.file-tree {
+  padding: 4px 0 0;
+}
+.tree-children,
+.tree-directory-row,
+.file-row {
+  --tree-indent: calc(min(var(--depth), 6) * var(--tree-step));
+}
+.tree-children {
+  position: relative;
+}
+.tree-children::after {
+  content: "";
+  position: absolute;
+  inset-block: 0 5px;
+  inset-inline-start: calc(16px + var(--tree-indent));
+  width: 1px;
+  background: var(--line);
+  pointer-events: none;
 }
 .tree-directory-button {
   display: flex;
@@ -1102,25 +1248,54 @@ h1 {
   gap: 7px;
   flex: 1;
   min-width: 0;
-  min-height: 33px;
-  padding: 5px 13px 5px calc(14px + min(var(--depth), 8) * 15px);
+  min-height: 34px;
+  padding: 4px 8px 4px calc(11px + var(--tree-indent));
   text-align: left;
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 550;
   color: var(--text);
 }
-.tree-directory-button:hover { background: var(--soft); }
-.tree-directory-button > .icon:first-child { width: 10px; height: 10px; color: var(--muted); }
-.tree-directory-button > .icon:nth-child(2) { width: 15px; height: 15px; color: var(--warning); }
-.tree-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tree-count { margin-left: auto; color: var(--muted); font-size: 10px; }
-.tree-tools { display: flex; gap: 3px; }
-.rename-source { color: var(--muted); font-size: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-directory-button > .icon:first-child {
+  width: 10px;
+  height: 10px;
+  color: var(--muted);
+}
+.tree-directory-button > .icon:nth-child(2) {
+  width: 15px;
+  height: 15px;
+  color: var(--warning);
+}
+.tree-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tree-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.tree-tools {
+  display: flex;
+  gap: 3px;
+}
+.rename-source {
+  max-width: 33%;
+  color: var(--muted);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .file-row {
   display: flex;
   align-items: center;
-  padding: 0 8px 0 calc(31px + min(var(--depth), 8) * 15px);
-  min-height: 32px;
+  padding: 0 4px 0 calc(27px + var(--tree-indent));
+  min-height: 34px;
   border-left: 2px solid transparent;
+  border-radius: 6px;
 }
 .file-row:hover {
   background: var(--soft);
@@ -1132,12 +1307,12 @@ h1 {
 .file-name {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 6px;
   min-width: 0;
   flex: 1;
   text-align: left;
-  padding: 7px 0;
-  font-size: 11px;
+  padding: 6px 2px 6px 0;
+  font-size: 12px;
 }
 .file-name > .tree-name {
   flex: 1;
@@ -1146,46 +1321,52 @@ h1 {
   white-space: nowrap;
 }
 .file-status {
-  width: 13px;
+  display: grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
   flex-shrink: 0;
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 600;
+  margin-left: auto;
+  border-radius: 4px;
+  background: var(--warning-soft);
   color: var(--warning);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 650;
 }
 .status-A,
 .status-new {
-  color: var(--accent);
+  color: var(--success);
+  background: var(--success-soft);
 }
 .status-D,
 .status-U {
   color: var(--danger);
+  background: var(--danger-soft);
 }
 .file-actions {
   display: flex;
-  opacity: .6;
-}
-.file-row:hover .file-actions,
-.file-row:focus-within .file-actions,
-.file-row.selected .file-actions {
-  opacity: 1;
+  flex-shrink: 0;
+  margin-left: 3px;
 }
 .file-actions .icon-button {
-  min-width: 24px;
-  width: 24px;
+  min-width: var(--action-size);
+  width: var(--action-size);
 }
 .file-actions .icon {
   width: 13px;
 }
 .commit-panel {
-  padding: 15px 16px 12px;
+  padding: 12px;
   border-top: 1px solid var(--line);
+  border-radius: 0 0 12px 12px;
   background: var(--sidebar);
+  flex-shrink: 0;
 }
 .commit-panel label {
   display: block;
-  font-size: 10px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 650;
   margin-bottom: 7px;
 }
 .commit-panel textarea {
@@ -1193,8 +1374,8 @@ h1 {
   min-height: 70px;
   max-height: 180px;
   width: 100%;
-  font-size: 11px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.5;
   padding: 9px 10px;
 }
 .commit-actions {
@@ -1205,14 +1386,14 @@ h1 {
 }
 .commit-actions > .button {
   flex: 1;
-  font-size: 11px;
+  font-size: 12px;
 }
 .commit-actions > .menu {
   border: 1px solid var(--line-strong);
   border-radius: 6px;
 }
 .commit-hint {
-  font-size: 9px;
+  font-size: 11px;
   color: var(--muted);
   margin-top: 8px;
   line-height: 1.6;
@@ -1224,14 +1405,15 @@ h1 {
   min-width: 0;
 }
 .diff-toolbar {
-  padding: 7px 16px;
+  padding: 7px 12px;
+  background: var(--sidebar);
 }
 .diff-title {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: 11px;
+  font-size: 12px;
 }
 .diff-title > strong {
   overflow: hidden;
@@ -1253,32 +1435,33 @@ h1 {
   overflow: auto;
   min-height: 0;
   min-width: 0;
+  border-radius: 0 0 12px 12px;
 }
 .diff-content > .empty-state {
   height: 100%;
   min-height: 220px;
 }
 .diff-lines {
-  padding: 12px 0;
+  padding: 8px 0;
   width: max-content;
   min-width: 100%;
   font-family: var(--mono);
-  font-size: 11px;
-  line-height: 22px;
+  font-size: 12px;
+  line-height: 23px;
 }
 .diff-line {
   display: flex;
   min-height: 22px;
 }
 .line-number {
-  width: 43px;
+  width: 41px;
   flex-shrink: 0;
   text-align: right;
   padding-right: 10px;
   user-select: none;
   color: var(--muted);
-  font-size: 10px;
-  opacity: 0.7;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
   border-right: 1px solid var(--line);
 }
 .diff-line code {
@@ -1297,11 +1480,12 @@ h1 {
 .diff-line.hunk {
   background: var(--accent-soft);
   color: var(--accent);
-  margin: 6px 0;
+  margin: 5px 0;
+  border-block: 1px solid var(--line);
 }
 .diff-line.meta {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 .diff-content.wrap .diff-lines {
   width: 100%;
@@ -1342,9 +1526,10 @@ h1 {
 #connectionNotice {
   background: var(--danger-soft);
   color: var(--danger);
-  padding: 10px 24px;
-  border-bottom: 1px solid var(--line);
-  font-size: 11px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 12px;
 }
 .notice-title {
   display: flex;
@@ -1410,7 +1595,7 @@ h1 {
   min-width: 190px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 10px;
   box-shadow: var(--shadow);
   padding: 5px;
   z-index: 40;
@@ -1422,8 +1607,8 @@ h1 {
   gap: 8px;
   padding: 9px 10px;
   text-align: left;
-  font-size: 11px;
-  border-radius: 5px;
+  font-size: 12px;
+  border-radius: 6px;
   white-space: nowrap;
 }
 .menu-popover button:hover {
@@ -1447,7 +1632,7 @@ h1 {
   border-top: 1px solid var(--line);
   background: var(--surface);
   color: var(--muted);
-  font-size: 9px;
+  font-size: 11px;
   z-index: 20;
 }
 .statusbar button {
@@ -1455,7 +1640,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 9px;
+  font-size: inherit;
 }
 .statusbar .icon {
   width: 11px;
@@ -1473,13 +1658,13 @@ h1 {
 .task-drawer {
   position: fixed;
   top: 64px;
-  bottom: 28px;
+  bottom: 32px;
   right: 0;
-  width: 370px;
+  width: 408px;
   max-width: 100%;
-  background: var(--surface);
+  background: var(--canvas);
   border-left: 1px solid var(--line);
-  box-shadow: -8px 0 30px #1823310a;
+  box-shadow: var(--shadow);
   z-index: 50;
   display: flex;
   flex-direction: column;
@@ -1488,29 +1673,33 @@ h1 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 20px;
+  padding: 12px 18px 12px 20px;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 .drawer-heading h2 {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 650;
 }
 .task-list {
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 16px;
   flex: 1;
+  min-height: 0;
 }
 .drawer-description {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
-  margin-bottom: 18px;
-  line-height: 1.8;
+  margin-bottom: 14px;
+  line-height: 1.6;
 }
 .task-card {
+  background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 14px;
-  margin-bottom: 15px;
+  border-radius: 12px;
+  padding: 14px 14px 8px;
+  margin-bottom: 12px;
 }
 .task-card-heading {
   display: flex;
@@ -1519,31 +1708,34 @@ h1 {
   gap: 8px;
 }
 .task-card-heading strong {
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 650;
   display: flex;
   gap: 7px;
   align-items: center;
 }
 .task-card-heading .icon {
   width: 14px;
+  color: var(--accent);
 }
 .task-summary {
   display: flex;
-  gap: 8px;
-  font-size: 9px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 11px;
   color: var(--muted);
-  margin: 9px 0;
+  margin: 10px 0 8px;
 }
 .task-summary > span:last-child {
   margin-left: auto;
 }
 .progress-track {
-  height: 3px;
+  height: 4px;
   background: var(--soft);
-  border-radius: 3px;
+  border-radius: 999px;
   overflow: hidden;
-  margin-bottom: 14px;
+  margin-bottom: 8px;
 }
 .progress-track i {
   display: block;
@@ -1554,7 +1746,12 @@ h1 {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 8px 0;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.task-item:last-child,
+.task-item:has(+ .task-error) {
+  border-bottom: 0;
 }
 .task-item > span:nth-child(2) {
   flex: 1;
@@ -1562,61 +1759,89 @@ h1 {
 }
 .task-item strong {
   display: block;
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .task-item small {
   display: block;
-  font-size: 9px;
+  font-size: 11px;
   color: var(--muted);
   margin-top: 2px;
 }
+.task-item .task-source {
+  font-family: var(--mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .task-item-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  height: 28px;
+  border-radius: 7px;
   color: var(--accent);
+  background: var(--accent-soft);
+}
+.task-item-icon .icon {
+  width: 14px;
+  height: 14px;
+}
+.task-item-icon.text-danger {
+  color: var(--danger);
+  background: var(--danger-soft);
 }
 .task-item .text-button {
-  font-size: 10px;
+  font-size: 11px;
+  min-height: 28px;
 }
 .task-error {
-  margin-left: 25px;
+  margin: 0 0 8px 37px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
 }
 .dialog {
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--line);
-  box-shadow: 0 24px 90px #0003;
-  border-radius: 12px;
+  box-shadow: 0 24px 80px #0c122c40;
+  border-radius: 16px;
   padding: 24px;
-  width: 460px;
+  width: 480px;
   max-width: calc(100% - 32px);
 }
+.workspace-dialog {
+  width: 560px;
+}
 .dialog::backdrop {
-  background: #11182759;
-  backdrop-filter: blur(3px);
+  background: #0c122c66;
+  backdrop-filter: blur(4px);
 }
 .dialog-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 13px;
+  margin-bottom: 10px;
   gap: 12px;
 }
 .dialog-heading h2 {
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.3;
 }
 .dialog p {
-  font-size: 12px;
-  line-height: 1.9;
+  font-size: 13px;
+  line-height: 1.65;
   overflow-wrap: anywhere;
 }
 .dialog label {
   display: block;
-  font-size: 11px;
-  font-weight: 550;
-  margin: 20px 0 7px;
+  font-size: 12px;
+  font-weight: 600;
+  margin: 18px 0 8px;
 }
 .path-field {
   display: flex;
@@ -1625,17 +1850,19 @@ h1 {
 .path-field input {
   flex: 1;
   min-width: 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 .dialog-actions {
-  margin-top: 25px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
 }
 .inline-error {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--danger);
   margin-top: 9px;
   overflow-wrap: anywhere;
@@ -1647,25 +1874,32 @@ h1 {
 .folder-card {
   display: flex;
   align-items: center;
-  gap: 15px;
-  padding: 18px 22px;
+  gap: 13px;
+  padding: 14px 16px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--surface);
 }
 .folder-card > .icon {
-  color: var(--muted);
-  width: 22px;
-  height: 22px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 10px;
+  width: 36px;
+  height: 36px;
+  padding: 9px;
+}
+.folder-card > div {
+  min-width: 0;
 }
 .folder-card strong {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .folder-card p {
   color: var(--muted);
-  font: 10px var(--mono);
-  margin-top: 5px;
+  font: 11px/1.5 var(--mono);
+  margin-top: 3px;
   overflow-wrap: anywhere;
 }
 .toast {
@@ -1716,55 +1950,124 @@ h1 {
     opacity: 0.4;
   }
 }
+
+.root-filter {
+  display: block;
+  padding: 4px 5px 10px;
+}
+.root-filter select {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+.repo-root-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 12px 8px 5px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.repo-root-heading .icon {
+  width: 12px;
+  height: 12px;
+}
+.table-repo-copy {
+  display: grid;
+  min-width: 0;
+  max-width: 230px;
+}
+.table-repo-copy > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.table-repo-copy small {
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 2px;
+}
+.workspace-roots {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  max-height: min(260px, 32dvh);
+  overflow: auto;
+}
+.workspace-roots:empty {
+  display: none;
+}
+.workspace-root-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--soft);
+}
+.workspace-root-row > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 11px/1.5 var(--mono);
+}
+.workspace-root-row > .icon {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.resume-button {
+  color: var(--accent);
+}
+.file-name > .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.tree-directory-button:focus-visible,
+.file-name:focus-visible {
+  outline-offset: -2px;
+  border-radius: 5px;
+}
+.tree-directory-row {
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+  border-radius: 6px;
+}
+.tree-directory-row:hover {
+  background: var(--soft);
+}
+.tree-directory-row > .icon-button {
+  flex: 0 0 var(--action-size);
+}
+
 @media (min-width: 1600px) {
-  .repository-body {
-    grid-template-columns: 340px minmax(0, 1fr);
-  }
-  .repo-header {
-    padding: 24px 32px;
+  .repository-view {
+    padding-inline: 30px;
   }
 }
 @media (max-width: 1150px) {
-  .app-shell {
-    grid-template-columns: 220px minmax(0, 1fr);
+  :root {
+    --rail-width: 220px;
   }
-  .brand {
-    width: 220px;
-    flex-basis: 220px;
-  }
-  #workspacePath {
-    display: none;
-  }
-  .workspace-switch {
-    grid-template-columns: minmax(0, 1fr) 14px;
-    padding-left: 20px;
-  }
-  .overview-view,
-  .folders-view {
-    padding: 26px 24px;
-  }
-  .stats-grid {
-    gap: 10px;
-  }
-  .stat-card {
-    padding: 14px;
-  }
+  #workspacePath,
   .tracking-label {
     display: none;
   }
-  .repo-toolbar {
-    padding: 10px 16px;
-    gap: 7px;
+  .overview-view,
+  .folders-view {
+    padding: 28px 22px;
   }
-  .repo-toolbar-actions {
-    gap: 4px;
-  }
-  .repo-toolbar .button {
-    padding: 5px 8px;
-    font-size: 11px;
-  }
-  .repo-toolbar .button .icon {
-    width: 14px;
+  .repository-view {
+    padding-inline: 16px;
   }
   .repository-body {
     grid-template-columns: 280px minmax(0, 1fr);
@@ -1778,98 +2081,84 @@ h1 {
     padding-left: 12px;
     padding-right: 12px;
   }
-  .repo-header {
-    padding: 18px 22px;
+  .table-repo-copy {
+    max-width: 175px;
+  }
+  .branch-name {
+    max-width: 120px;
   }
 }
 @media (max-width: 850px) {
-  .app-shell {
-    grid-template-columns: 190px minmax(0, 1fr);
+  :root {
+    --rail-width: 190px;
   }
   .brand {
-    width: 190px;
-    flex-basis: 190px;
-    padding-left: 16px;
-  }
-  .brand > span {
-    font-size: 15px;
-  }
-  .brand-caption {
-    font-size: 7px;
+    padding-left: 12px;
+    gap: 6px;
+    font-size: 13px;
   }
   .topbar-actions {
-    padding-right: 12px;
+    padding-right: 10px;
     gap: 3px;
   }
   .topbar-actions .button span {
     display: none;
   }
   .topbar-actions .button {
-    width: 32px;
+    width: 34px;
     padding: 6px;
   }
   .workspace-switch {
-    padding-left: 12px;
-    padding-right: 8px;
-    font-size: 11px;
+    margin-left: 8px;
   }
   .sidebar {
-    padding-left: 8px;
-    padding-right: 8px;
-  }
-  .filter-tabs button {
-    font-size: 10px;
-    padding: 4px 7px;
+    padding-inline: 8px;
   }
   .repo-icon {
     display: none;
   }
-  .repo-item {
-    padding: 10px 9px;
-  }
   .stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
   .stat-card strong {
-    font-size: 25px;
-    margin-top: 7px;
+    font-size: 28px;
   }
   .page-heading h1 {
-    font-size: 23px;
+    font-size: 26px;
   }
-  .workspace-tag {
-    display: none;
+  .repository-view {
+    height: auto;
+    min-height: 100%;
   }
   .repository-body {
-    grid-template-columns: 245px minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+  }
+  .changes-list {
+    max-height: 330px;
+  }
+  .diff-pane {
+    height: 430px;
   }
   .repo-toolbar {
     flex-wrap: wrap;
   }
   .repo-toolbar-actions {
-    margin-left: 0;
+    gap: 5px;
   }
   .repo-title-row {
     align-items: flex-start;
   }
   .repo-status-badges {
-    max-width: 45%;
-  }
-  .repo-status-badges .clean-label {
-    display: none;
-  }
-  .diff-title .badge {
-    display: none;
-  }
-  .changes-pane .commit-panel {
-    padding: 12px;
+    max-width: 44%;
   }
 }
 @media (max-width: 650px) {
   .app-shell {
     min-height: 100dvh;
     height: auto;
-    grid-template: 58px auto minmax(500px, 1fr) 28px / minmax(0, 1fr);
+    grid-template: 58px auto minmax(0, 1fr) 28px / minmax(0, 1fr);
     overflow: visible;
   }
   .topbar {
@@ -1880,7 +2169,7 @@ h1 {
   .brand {
     flex: 0 0 auto;
     width: auto;
-    padding-left: 12px;
+    padding-left: 10px;
   }
   .brand > span {
     display: none;
@@ -1891,37 +2180,41 @@ h1 {
   }
   .workspace-switch {
     flex: 1;
+    max-width: unset;
+    grid-template-columns: minmax(0, 1fr) 12px;
+    gap: 4px;
+    margin-left: 7px;
+    padding: 6px;
+  }
+  .workspace-switch .workspace-icon {
+    display: none;
   }
   #workspaceName {
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 12px;
   }
   .topbar-actions {
     gap: 1px;
-    padding-right: 6px;
-    padding-left: 0;
+    padding-inline: 4px 6px;
   }
   .toolbar-divider {
-    margin: 0 2px;
+    margin-inline: 2px;
   }
-  .topbar-actions .button {
-    min-width: 29px;
-    width: 29px;
-  }
-  .icon-button {
-    min-width: 28px;
+  .topbar-actions .button,
+  .topbar-actions .icon-button {
+    min-width: 30px;
+    width: 30px;
   }
   .sidebar {
     border-right: 0;
     border-bottom: 1px solid var(--line);
-    padding: 10px 12px;
+    padding: 10px 11px;
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
   }
   .nav-overview {
     padding: 6px 8px;
-    font-size: 11px;
+    font-size: 12px;
     grid-column: 1;
     grid-row: 1;
   }
@@ -1934,77 +2227,95 @@ h1 {
     grid-row: 1;
     margin: 0;
   }
-  .filter-tabs {
+  .filter-tabs,
+  .root-filter {
     grid-column: 1 / -1;
     padding: 0;
   }
   .repo-list {
     grid-column: 1 / -1;
     display: flex;
-    gap: 7px;
+    gap: 6px;
     overflow: auto;
-    padding: 0;
-    max-height: 80px;
+    padding: 3px;
+  }
+  .repo-root-heading {
+    display: none;
   }
   .repo-item {
     width: auto;
-    min-width: 140px;
+    min-width: 122px;
+    max-width: 200px;
     flex: 0 0 auto;
     padding: 6px 8px;
     margin: 0;
     background: var(--surface);
     border-color: var(--line);
   }
-  .repo-item-copy strong {
-    font-size: 10px;
-  }
-  .repo-item-copy small {
-    font-size: 9px;
-    margin-top: 1px;
-  }
-  .repo-indicators {
-    margin-left: 8px;
-  }
   .repo-item.active {
     border-color: var(--accent);
   }
-  .sidebar-empty {
-    padding: 5px;
+  .repo-item-copy strong {
+    font-size: 12px;
+  }
+  .repo-item-copy small {
     font-size: 10px;
   }
   .overview-view,
   .folders-view {
-    padding: 24px 16px;
+    padding: 22px 11px;
   }
-  .page-heading {
-    margin-bottom: 22px;
-  }
-  .page-heading h1 {
-    font-size: 24px;
-  }
-  .page-heading p {
-    font-size: 11px;
-  }
+  .page-heading,
   .stats-grid {
-    gap: 10px;
-    margin-bottom: 20px;
+    margin-bottom: 17px;
   }
   .stat-card {
-    padding: 13px 14px;
+    padding: 10px 11px;
   }
-  .overview-table-card {
-    border-radius: 7px;
+  .stat-icon {
+    width: 28px;
+    height: 28px;
+  }
+  .section-heading {
+    padding: 13px 11px;
   }
   .repo-table {
-    min-width: 650px;
+    table-layout: fixed;
+    font-size: 12px;
+  }
+  .repo-table :is(th, td):nth-child(2),
+  .repo-table :is(th, td):nth-child(n + 5) {
+    display: none;
+  }
+  .repo-table :is(th, td):first-child {
+    width: 43%;
+    padding-left: 10px;
+  }
+  .repo-table :is(th, td) {
+    padding-inline: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .repo-table .badge,
+  .repo-table .clean-label {
+    white-space: normal;
+    font-size: 11px;
+  }
+  .table-repo-icon {
+    display: none;
+  }
+  .table-repo-copy > * {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .main-content {
     overflow: visible;
   }
   .statusbar {
-    position: sticky;
-    bottom: 0;
     height: 28px;
+    padding-inline: 9px;
+    font-size: 10px;
   }
   .statusbar #statusLeft {
     display: none;
@@ -2013,108 +2324,79 @@ h1 {
     margin-left: auto;
   }
   .repository-view {
-    height: auto;
-    min-height: 650px;
+    padding: 12px 10px;
+    gap: 9px;
   }
-  .repo-header {
-    padding: 17px 16px;
+  .repository-body {
+    gap: 9px;
+  }
+  .repo-title-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .repo-identity {
+    width: 100%;
   }
   .repo-title-row h1 {
-    font-size: 23px;
+    font-size: 19px;
   }
   .repo-status-badges {
-    max-width: 48%;
-  }
-  .freshness {
-    gap: 8px;
-    font-size: 9px;
+    max-width: 100%;
+    justify-content: flex-start;
   }
   .repo-toolbar {
-    gap: 8px;
+    padding: 7px;
+    gap: 6px;
   }
   .repo-toolbar-actions {
-    flex: 1;
+    flex: 1 0 100%;
     justify-content: flex-end;
+    gap: 4px;
   }
   .repo-toolbar .button {
-    padding: 5px 7px;
-    font-size: 10px;
+    padding: 4px 6px;
+    font-size: 11px;
   }
   .repo-toolbar .button .icon {
     display: none;
   }
-  .repo-toolbar-actions > .button.subtle {
-    display: none;
-  }
   .branch-select select {
-    max-width: 90px;
-    font-size: 10px;
-  }
-  .repository-body {
-    display: flex;
-    flex-direction: column;
-  }
-  .changes-pane {
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
+    max-width: 150px;
   }
   .changes-list {
     max-height: 270px;
-    overflow: auto;
   }
-  .file-actions {
-    opacity: 1;
+  .file-group {
+    --tree-step: 10px;
+    --action-size: 26px;
   }
-  .file-row {
-    min-height: 35px;
-  }
-  .commit-panel {
-    flex-shrink: 0;
-  }
-  .commit-panel textarea {
-    min-height: 64px;
+  .diff-title .badge {
+    display: none;
   }
   .diff-pane {
-    min-height: 360px;
-    max-height: 650px;
-  }
-  .diff-content {
-    min-height: 310px;
-    max-height: 600px;
-  }
-  .diff-content > .empty-state {
-    min-height: 310px;
+    height: 380px;
   }
   .welcome {
-    min-height: 440px;
+    min-height: 420px;
   }
   .welcome h1 {
-    font-size: 26px;
+    font-size: 24px;
   }
   .welcome p {
     font-size: 12px;
   }
-  .welcome-note {
-    font-size: 8px;
-  }
   .task-drawer {
     top: 58px;
+    bottom: 28px;
   }
   .dialog {
     padding: 20px;
   }
-  .repo-notice,
-  #connectionNotice {
-    padding: 12px 16px;
+  .workspace-dialog .path-field {
+    flex-wrap: wrap;
   }
-  .diff-lines {
-    font-size: 10px;
-  }
-  .repo-path {
-    font-size: 9px;
-  }
-  .commit-panel .menu-popover {
-    right: 0;
+  .workspace-dialog .path-field input {
+    flex-basis: 100%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2125,29 +2407,3 @@ h1 {
     transition: none !important;
   }
 }
-
-.root-filter { display: block; padding: 4px 14px 10px; }
-.root-filter select { width: 100%; min-width: 0; padding: 6px 8px; font-size: 11px; }
-.repo-root-heading { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 10px; padding: 14px 10px 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.repo-root-heading .icon { width: 12px; height: 12px; }
-.table-repo-copy { display: inline-flex; flex-direction: column; vertical-align: middle; max-width: 260px; }
-.table-repo-copy small { color: var(--muted); font-size: 10px; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.workspace-roots { display: flex; flex-direction: column; gap: 5px; margin-top: 12px; max-height: 260px; overflow: auto; }
-.workspace-root-row { display: flex; align-items: center; gap: 9px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); }
-.workspace-root-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
-.workspace-root-row > .icon { color: var(--muted); flex-shrink: 0; }
-.resume-button { color: var(--accent); }
-.file-name > .icon { width: 13px; height: 13px; color: var(--muted); flex-shrink: 0; }
-.file-status { margin-left: auto; }
-.tree-directory-button:focus-visible, .file-name:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-@media (max-width: 650px) {
-  .root-filter { grid-column: 1 / -1; padding: 0; }
-  .repo-root-heading { display: none; }
-  .repo-toolbar-actions > [data-action="toggle-sync"] { display: inline-flex; }
-  .workspace-dialog .path-field { flex-wrap: wrap; }
-  .workspace-dialog .path-field input { flex-basis: 100%; }
-}
-
-.tree-directory-row { display: flex; align-items: center; padding-right: 8px; }
-.tree-directory-row > .icon-button { opacity: .6; flex-shrink: 0; }
-.tree-directory-row:hover > .icon-button, .tree-directory-row:focus-within > .icon-button { opacity: 1; }

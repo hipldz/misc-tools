@@ -1,6 +1,8 @@
 import {
   state,
   activeRepo,
+  automaticFetchEnabled,
+  fetchPaused,
   visibleRepos,
   taskItem,
   hasError,
@@ -23,8 +25,10 @@ const htmlCache = new WeakMap();
 function patch(id, html) {
   const node = $(id);
   if (htmlCache.get(node) === html) return;
-  // Scroll positions and open command-output details survive incremental updates.
+  // Preserve interaction state when polling recreates a region's controls.
   const scroll = [node.scrollTop, node.scrollLeft];
+  const active = document.activeElement;
+  const restoreFocus = active instanceof HTMLElement && node.contains(active) && (active.id || active.dataset.action);
   const openDetails = [...node.querySelectorAll("details")].map(
     (item) => item.open,
   );
@@ -34,6 +38,15 @@ function patch(id, html) {
   node.querySelectorAll("details").forEach((item, index) => {
     item.open = openDetails[index] || false;
   });
+  if (restoreFocus) {
+    const replacement = active.id
+      ? $(active.id)
+      : [...node.querySelectorAll("[data-action]")].find((item) =>
+          item.tagName === active.tagName &&
+          Object.keys(active.dataset).every((key) => item.dataset[key] === active.dataset[key]),
+        );
+    replacement?.focus({ preventScroll: true });
+  }
   htmlCache.set(node, html);
 }
 function title(node, value) {
@@ -67,7 +80,7 @@ export function remoteStale(repo) {
 function remoteLabel(repo) {
   if (repo.pending) return "<span class=muted>—</span>";
   const counts = `${repo.ahead ? badge(`↑ ${repo.ahead}`, "accent") : ""}${repo.behind ? badge(`↓ ${repo.behind}`, "warning") : ""}`;
-  if (repo.fetch_paused) return `${counts}${badge(escape(t("paused")), "neutral")}`;
+  if (fetchPaused(repo)) return `${counts}${badge(escape(t("paused")), "neutral")}`;
   if (repo.fetch_error)
     return `${counts}${badge(`${icon("alert")}${t("fetchFailed")}`, "danger")}`;
   if (!repo.has_remote) return `<span class="muted">${t("noRemote")}</span>`;
@@ -90,6 +103,7 @@ function renderChrome() {
   title($("workspaceButton"), state.paths.join("\n") || t("selectWorkspace"));
   patch("rootFilter", `<option value="">${t("allFolders")}</option>${state.paths.map(path => `<option value="${escape(path)}">${escape(rootName(path))}</option>`).join("")}`);
   $("rootFilter").value = state.rootFilter;
+  title($("rootFilter"), t("allFolders"));
   $("rootFilter").parentElement.hidden = state.paths.length < 2;
   patch("refreshAll", `${icon("refresh")}<span>${t("refreshAll")}</span>`);
   patch("fetchAll", `${icon("down")}<span>${t("fetchAll")}</span>`);
@@ -137,7 +151,7 @@ function renderChrome() {
   $("foldersButton").classList.toggle("active", state.view === "folders");
   patch(
     "syncPolicy",
-    `${icon("clock")}<span>${state.config.sync_interval ? t("fetchPolicy", { seconds: state.config.sync_interval }) : t("manualPolicy")}</span>`,
+    `${icon("clock")}<span>${automaticFetchEnabled() ? t("fetchPolicy", { seconds: state.config.sync_interval }) : t("manualPolicy")}</span>`,
   );
   $("overviewView").hidden = state.view !== "overview";
   $("repositoryView").hidden = state.view !== "repo";
@@ -211,7 +225,12 @@ function renderOverview() {
   if (!state.paths.length) {
     patch(
       "overviewView",
-      `<div class="welcome"><span class="welcome-icon">${icon("branch")}</span><span class="eyebrow">GIT FOLDER DASHBOARD</span><h1>${t("welcome")}</h1><p>${t("welcomeHint")}</p><button class="button primary" data-action="workspace">${icon("folder")}${t("selectWorkspace")}</button><span class="welcome-note">LOCAL FIRST · GIT POWERED</span></div>`,
+      `<div class="welcome">
+        <span class="welcome-icon">${icon("branch")}</span>
+        <h1>${t("welcome")}</h1>
+        <p>${t("welcomeHint")}</p>
+        <button class="button primary" type="button" data-action="workspace">${icon("folder")}${t("selectWorkspace")}</button>
+      </div>`,
     );
     return;
   }
@@ -237,9 +256,47 @@ function renderOverview() {
     ],
   ];
   const repos = visibleRepos();
+  const checking = state.repos.some((repo) => repo.pending);
+  const cards = stats.map(([filter, glyph, label, count]) => {
+    const selected = state.filter === filter;
+    return `<button class="stat-card${selected ? " selected" : ""}" data-action="filter" data-filter="${filter}" aria-pressed="${selected}">
+      <span class="stat-label">${t(label)}<span class="stat-icon">${icon(glyph)}</span></span>
+      <strong>${filter !== "all" && checking ? "—" : count}</strong>
+    </button>`;
+  }).join("");
+  const rows = repos.map((repo) => {
+    const job = taskItem(repo.id);
+    const name = escape(repo.name);
+    const branch = escape(repo.branch || "—");
+    const root = escape(repo.root);
+    return `<tr data-action="select-repo" data-id="${repo.id}">
+      <td><button class="table-repo-button" type="button" data-action="select-repo" data-id="${repo.id}" title="${escape(repo.path)}">
+        <span class="table-repo-icon">${icon("branch")}</span>
+        <span class="table-repo-copy"><strong title="${name}">${name}</strong>${state.paths.length > 1 ? `<small title="${root}">${root}</small>` : ""}</span>
+      </button></td>
+      <td><span class="branch-name" title="${branch}">${branch}</span></td>
+      <td>${localLabel(repo)}</td>
+      <td><div class="badge-group">${job ? `<span class="task-label">${icon("refresh", "spin")}${t(job.status)}</span>` : remoteLabel(repo)}</div></td>
+      <td class="muted timestamp">${escape(relativeTime(repo.checked_at))}</td>
+      <td>${icon("chevron")}</td>
+    </tr>`;
+  }).join("");
+  const table = `<div class="table-scroll"><table class="repo-table" aria-labelledby="overviewReposTitle">
+    <thead><tr><th scope="col">${t("repository")}</th><th scope="col">${t("branch")}</th><th scope="col">${t("workingTree")}</th><th scope="col">${t("remote")}</th><th scope="col">${t("lastChecked")}</th><th></th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table></div>`;
+  const filterLabel = { push: "pushRepos", pull: "pullRepos" }[state.filter] || state.filter;
   patch(
     "overviewView",
-    `<div class="page-heading"><div><div class="eyebrow">${t("workspace")} / ${t("all")}</div><h1>${t("overview")}</h1><p>${t("overviewHint")}</p></div><span class="workspace-tag">${icon("folder")}${escape(workspaceLabel())}</span></div><div class="stats-grid">${stats.map(([filter, glyph, label, count]) => `<button class="stat-card ${state.filter === filter ? "selected" : ""}" data-action="filter" data-filter="${filter}"><span class="stat-label">${t(label)}${icon(glyph)}</span><strong>${filter !== "all" && state.repos.some((repo) => repo.pending) ? "—" : count}<span>${t("repositories")}</span></strong></button>`).join("")}</div><div class="overview-table-card"><div class="section-heading"><h2>${t("repositories")}<span class="count">${repos.length}</span></h2><span class="muted">${t(state.filter === "push" ? "pushRepos" : state.filter === "pull" ? "pullRepos" : state.filter)}</span></div>${repos.length ? `<div class="table-scroll"><table class="repo-table"><thead><tr><th>${t("repository")}</th><th>${t("branch")}</th><th>${t("workingTree")}</th><th>${t("remote")}</th><th>${t("lastChecked")}</th><th></th></tr></thead><tbody>${repos.map((repo) => `<tr data-action="select-repo" data-id="${repo.id}" tabindex="0"><td><span class="table-repo-icon">${icon("branch")}</span><span class="table-repo-copy"><strong>${escape(repo.name)}</strong>${state.paths.length > 1 ? `<small title="${escape(repo.root)}">${escape(repo.root)}</small>` : ""}</span></td><td><span class="branch-name">${escape(repo.branch || "—")}</span></td><td>${localLabel(repo)}</td><td><div class="badge-group">${taskItem(repo.id) ? `<span class="task-label">${icon("refresh", "spin")}${t(taskItem(repo.id).status)}</span>` : remoteLabel(repo)}</div></td><td class="muted timestamp">${escape(relativeTime(repo.checked_at))}</td><td>${icon("chevron")}</td></tr>`).join("")}</tbody></table></div>` : empty("search", t(state.repos.length ? "noMatches" : "noRepos"), t(state.repos.length ? "noMatchesHint" : "noReposHint"))}</div>`,
+    `<div class="page-heading"><h1>${t("overview")}</h1></div>
+    <div class="stats-grid">${cards}</div>
+    <section class="overview-table-card">
+      <div class="section-heading">
+        <h2 id="overviewReposTitle">${t("repositories")}<span class="count">${repos.length}</span></h2>
+        ${state.filter !== "all" ? `<span class="muted">${t(filterLabel)}</span>` : ""}
+      </div>
+      ${repos.length ? table : empty("search", t(state.repos.length ? "noMatches" : "noRepos"), t(state.repos.length ? "noMatchesHint" : "noReposHint"))}
+    </section>`,
   );
 }
 
@@ -250,17 +307,33 @@ function renderRepo() {
   const job = taskItem(repo.id);
   const locked = busy || Boolean(job);
   const error = state.errors[repo.id];
-  const fetched = repo.fetched_at
-    ? t("remoteChecked", { time: relativeTime(repo.fetched_at) })
-    : t("remoteUnknown");
+  const paused = fetchPaused(repo);
+  const fetchError = !paused && repo.fetch_error;
+  const showFetchTime = repo.has_remote && !paused && !fetchError && repo.fetched_at;
+  const busyAction = state.busy[repo.id] === "commit" ? "commitAction" : state.busy[repo.id];
   patch(
     "repoHeader",
-    `<div class="repo-breadcrumb"><button data-action="overview">${t("workspace")}</button>${icon("chevron")}<span>${escape(repo.name)}</span></div><div class="repo-title-row"><div><h1>${escape(repo.name)}</h1><p class="repo-path" title="${escape(repo.path)}">${escape(repo.path)}</p></div><div class="repo-status-badges">${localLabel(repo)}${remoteLabel(repo)}</div></div><div class="freshness"><span>${icon("clock")}${t("localTime", { time: relativeTime(repo.checked_at) })}</span><span class="${!repo.fetch_paused && repo.fetch_error ? "text-danger" : repo.has_remote && remoteStale(repo) ? "text-warning" : ""}">${icon("down")}${repo.has_remote ? (repo.fetch_paused ? t("paused") : repo.fetch_error ? t("fetchFailed") : fetched) : t("noRemote")}${repo.has_remote && remoteStale(repo) && !repo.fetch_error ? ` · ${t("remoteStale")}` : ""}</span>${busy || job ? `<span class="task-label">${icon("refresh", "spin")}${busy ? t("processing", { action: t(state.busy[repo.id] === "commit" ? "commitAction" : state.busy[repo.id]) }) : t(job.status)}</span>` : ""}</div>`,
+    `<div class="repo-breadcrumb"><button data-action="overview">${t("overview")}</button>${icon("chevron")}<span title="${escape(repo.root)}">${escape(rootName(repo.root))}</span></div>
+    <div class="repo-title-row">
+      <div class="repo-identity">
+        <span class="repo-title-icon">${icon("branch")}</span>
+        <div class="repo-identity-copy">
+          <h1>${escape(repo.name)}</h1>
+          <p class="repo-path" title="${escape(repo.path)}">${escape(repo.path)}</p>
+        </div>
+      </div>
+      <div class="repo-status-badges">${localLabel(repo)}${remoteLabel(repo)}</div>
+    </div>
+    <div class="freshness">
+      <span>${icon("clock")}${t("localTime", { time: relativeTime(repo.checked_at) })}</span>
+      ${showFetchTime ? `<span class="${remoteStale(repo) ? "text-warning" : ""}">${icon("down")}${t("remoteChecked", { time: relativeTime(repo.fetched_at) })}${remoteStale(repo) ? ` · ${t("remoteStale")}` : ""}</span>` : ""}
+      ${busy || job ? `<span class="task-label">${icon("refresh", "spin")}${busy ? t("processing", { action: t(busyAction) }) : t(job.status)}</span>` : ""}
+    </div>`,
   );
   const repoError = error?.scope !== "commit" ? error : null;
   $("repoNotice").hidden = !(
     repoError ||
-    (!repo.fetch_paused && repo.fetch_error) ||
+    fetchError ||
     repo.conflicts?.length ||
     repo.status === "error"
   );
@@ -273,8 +346,8 @@ function renderRepo() {
             repoError.message,
             "retry-action",
           )
-        : repo.fetch_error
-          ? notice(t("fetchFailed"), repo.fetch_error, "fetch")
+        : fetchError
+          ? notice(t("fetchFailed"), fetchError, "fetch")
           : notice(
               repo.conflicts?.length ? t("conflicts") : t("error"),
               repo.message,
@@ -294,12 +367,30 @@ function renderRepo() {
     )}</optgroup><optgroup label="${t("remoteBranches")}">${(repo.remote_branches || []).map((branch) => `<option value="${escape(branch)}">${escape(branch)}</option>`).join("")}</optgroup>`;
   patch(
     "repoToolbar",
-    `<label class="branch-select">${icon("branch")}<select id="branchSelect" aria-label="${t("branch")}" ${locked || repo.pending ? "disabled" : ""}>${branches}</select></label>${repo.upstream ? `<span class="tracking-label">→ ${escape(repo.upstream)}</span>` : ""}<div class="repo-toolbar-actions"><button class="button ${repo.fetch_paused ? "resume-button" : "subtle"}" data-action="toggle-sync" data-id="${repo.id}" aria-pressed="${repo.fetch_paused}">${icon(repo.fetch_paused ? "refresh" : "pause")}${t(repo.fetch_paused ? "resumeFetch" : "pauseFetch")}</button><button class="button subtle" data-action="refresh" ${locked ? "disabled" : ""}>${icon("refresh")}${t("refresh")}</button><button class="button" data-action="fetch" ${locked || repo.fetch_paused || !repo.has_remote ? "disabled" : ""} title="${!repo.has_remote ? t("noRemote") : t("fetch")}">${icon("down")}${t("fetch")}</button><button class="button" data-action="pull" ${locked || !repo.has_upstream ? "disabled" : ""} title="${!repo.has_upstream ? t("noUpstreamHint") : t("pull")}">${icon("down")}${t("pull")}${repo.behind ? `<span class="button-count">${repo.behind}</span>` : ""}</button><button class="button primary" data-action="push" ${locked || !repo.has_upstream ? "disabled" : ""} title="${!repo.has_upstream ? t("noUpstreamHint") : `${t("push")} → ${escape(repo.upstream)}`}">${icon("up")}${t("push")}${repo.ahead ? `<span class="button-count">${repo.ahead}</span>` : ""}</button><details class="menu"><summary class="icon-button" aria-label="${t("more")}" title="${t("more")}">${icon("more")}</summary><div class="menu-popover"><button data-action="open" ${busy ? "disabled" : ""}>${icon("folder")}${t("openFolder")}</button><button data-action="export" ${locked ? "disabled" : ""}>${icon("up")}${t("export")}</button><button data-action="import" ${locked ? "disabled" : ""}>${icon("down")}${t("import")}</button></div></details></div>`,
+    `<label class="branch-select">${icon("branch")}<select id="branchSelect" aria-label="${t("branch")}" ${locked || repo.pending ? "disabled" : ""}>${branches}</select></label>
+    ${repo.upstream ? `<span class="tracking-label">→ ${escape(repo.upstream)}</span>` : ""}
+    <div class="repo-toolbar-actions">
+      <button class="button subtle" data-action="refresh" ${locked ? "disabled" : ""}>${icon("refresh")}${t("refresh")}</button>
+      <div class="repo-fetch-actions">
+        ${automaticFetchEnabled() ? `<button class="button ${paused ? "resume-button" : "subtle"}" data-action="toggle-sync" data-id="${repo.id}" aria-pressed="${paused}">${icon(paused ? "refresh" : "pause")}${t(paused ? "resumeFetch" : "pauseFetch")}</button>` : ""}
+        <button class="button" data-action="fetch" ${locked || paused || !repo.has_remote ? "disabled" : ""} title="${!repo.has_remote ? t("noRemote") : t("fetch")}">${icon("down")}${t("fetch")}</button>
+      </div>
+      <button class="button" data-action="pull" ${locked || !repo.has_upstream ? "disabled" : ""} title="${!repo.has_upstream ? t("noUpstreamHint") : t("pull")}">${icon("down")}${t("pull")}${repo.behind ? `<span class="button-count">${repo.behind}</span>` : ""}</button>
+      <button class="button primary" data-action="push" ${locked || !repo.has_upstream ? "disabled" : ""} title="${!repo.has_upstream ? t("noUpstreamHint") : `${t("push")} → ${escape(repo.upstream)}`}">${icon("up")}${t("push")}${repo.ahead ? `<span class="button-count">${repo.ahead}</span>` : ""}</button>
+      <details class="menu">
+        <summary class="icon-button" aria-label="${t("more")}" title="${t("more")}">${icon("more")}</summary>
+        <div class="menu-popover">
+          <button data-action="open" ${busy ? "disabled" : ""}>${icon("folder")}${t("openFolder")}</button>
+          <button data-action="export" ${locked ? "disabled" : ""}>${icon("up")}${t("export")}</button>
+          <button data-action="import" ${locked ? "disabled" : ""}>${icon("down")}${t("import")}</button>
+        </div>
+      </details>
+    </div>`,
   );
   if ($("branchSelect")) $("branchSelect").value = repo.branch || "";
   patch(
     "changesHeading",
-    `<h2>${t("changes")}<span class="count">${countChanges(repo)}</span></h2><div class="tree-tools">${iconButton("expand-tree", "expand", t("expandTree"))}${iconButton("collapse-tree", "minus", t("collapseTree"))}</div>`,
+    `<h2>${t("changes")}<span class="count">${countChanges(repo)}</span></h2>${repo.dirty ? `<div class="tree-tools">${iconButton("expand-tree", "tree-expand", t("expandTree"))}${iconButton("collapse-tree", "tree-collapse", t("collapseTree"))}</div>` : ""}`,
   );
   const selection = state.selections[repo.id];
   patch(
@@ -372,7 +463,16 @@ function fileGroup(repo, scope, selection, locked) {
       const attrs = `${attributes} data-path="${escape(node.path)}"`;
       if (!node.file) {
         const collapsed = Boolean(state.treeCollapsed[JSON.stringify([repo.id, scope, node.path])]);
-        return `<li class="tree-directory"><div class="tree-directory-row" style="--depth:${depth}"><button class="tree-directory-button" data-action="toggle-directory" ${attrs} aria-expanded="${!collapsed}" title="${escape(node.path)}" >${icon("chevron", collapsed ? "" : "rotate")}${icon("folder")}<span class="tree-name">${escape(node.name)}</span><span class="tree-count">${node.count}</span></button>${iconButton("bulk", bulk[1], t(bulk[2]) + ": " + node.path, `${attributes} data-directory="${escape(node.path)}" data-kind="${bulk[0]}"`, locked)}</div>${collapsed ? "" : `<ul class="tree-children">${renderNodes(node.children, depth + 1)}</ul>`}</li>`;
+        return `<li class="tree-directory">
+          <div class="tree-directory-row" style="--depth:${depth}">
+            <button class="tree-directory-button" data-action="toggle-directory" ${attrs} aria-expanded="${!collapsed}" title="${escape(node.path)}">
+              ${icon("chevron", collapsed ? "" : "rotate")}${icon("folder")}
+              <span class="tree-name">${escape(node.name)}</span><span class="tree-count">${node.count}</span>
+            </button>
+            ${iconButton("bulk", bulk[1], t(bulk[2]) + ": " + node.path, `${attributes} data-directory="${escape(node.path)}" data-kind="${bulk[0]}"`, locked)}
+          </div>
+          ${collapsed ? "" : `<ul class="tree-children" style="--depth:${depth}">${renderNodes(node.children, depth + 1)}</ul>`}
+        </li>`;
       }
       const file = node.file;
       const selected = selection?.path === file.path && selection?.scope === scope;
@@ -467,9 +567,29 @@ function renderDiff(repo) {
 
 function renderTasks() {
   if (!state.tasksOpen) return;
+  const canPause = automaticFetchEnabled();
+  const cards = state.tasks.map((task) => {
+    const current = task.generation === state.generation;
+    const items = task.items.map((item) => {
+      const repo = current && state.repos.find((repo) => repo.id === item.repo_id);
+      const paused = fetchPaused(repo);
+      return `<div class="task-item">
+        <span class="task-item-icon ${item.status === "error" ? "text-danger" : ""}">${icon(item.status === "paused" ? "pause" : item.status === "success" ? "check" : item.status === "error" ? "alert" : "refresh", ["checking", "fetching"].includes(item.status) ? "spin" : "")}</span>
+        <span><strong>${escape(item.name)}</strong><small>${t(item.status)}</small>${state.paths.length > 1 ? `<small class="task-source" title="${escape(item.path)}">${escape(item.path)}</small>` : ""}</span>
+        ${current && item.status === "error" && !paused ? `<button class="text-button" data-action="retry-task" data-id="${item.repo_id}" data-fetch="${task.fetch_remote}">${t("retry")}</button>` : ""}
+        ${canPause && repo && task.fetch_remote ? `<button class="text-button" data-action="toggle-sync" data-id="${item.repo_id}">${t(paused ? "resumeFetch" : "pauseFetch")}</button>` : ""}
+      </div>${item.error ? `<details class="error-details task-error"><summary>${t("details")}</summary><pre>${escape(item.error)}</pre></details>` : ""}`;
+    }).join("");
+    return `<section class="task-card">
+      <div class="task-card-heading"><strong>${icon(task.fetch_remote ? "down" : "refresh")}${t(task.fetch_remote ? "taskFetch" : "taskRefresh")}</strong>${badge(t(task.status), task.status === "running" ? "accent" : "neutral")}</div>
+      <div class="task-summary"><span>${t("taskProgress", { done: task.completed, total: task.total })}</span>${task.failed ? `<span class="text-danger">${t("failures", { count: task.failed })}</span>` : ""}<span>${escape(relativeTime(task.started_at))}</span></div>
+      <div class="progress-track"><i style="width:${task.total ? (task.completed / task.total) * 100 : 100}%"></i></div>
+      ${items}
+    </section>`;
+  }).join("");
   patch(
     "taskList",
-    `<p class="drawer-description">${t("taskHint")}</p>${state.tasks.length ? state.tasks.map((task) => `<section class="task-card"><div class="task-card-heading"><strong>${icon(task.fetch_remote ? "down" : "refresh")}${t(task.fetch_remote ? "taskFetch" : "taskRefresh")}</strong>${badge(t(task.status), task.status === "running" ? "accent" : "neutral")}</div><div class="task-summary"><span>${t("taskProgress", { done: task.completed, total: task.total })}</span>${task.failed ? `<span class="text-danger">${t("failures", { count: task.failed })}</span>` : ""}<span>${escape(relativeTime(task.started_at))}</span></div><div class="progress-track"><i style="width:${task.total ? (task.completed / task.total) * 100 : 100}%"></i></div>${task.items.map((item) => `<div class="task-item"><span class="task-item-icon ${item.status === "error" ? "text-danger" : ""}">${icon(item.status === "paused" ? "pause" : item.status === "success" ? "check" : item.status === "error" ? "alert" : "refresh", ["checking", "fetching"].includes(item.status) ? "spin" : "")}</span><span><strong>${escape(item.name)}</strong><small>${t(item.status)}</small>${state.paths.length > 1 ? `<small class="task-source" title="${escape(item.path)}">${escape(item.path)}</small>` : ""}</span>${item.status === "error" && !state.repos.find(repo => repo.id === item.repo_id)?.fetch_paused && task.generation === state.generation ? `<button class="text-button" data-action="retry-task" data-id="${item.repo_id}" data-fetch="${task.fetch_remote}">${t("retry")}</button>` : ""}${task.fetch_remote && task.generation === state.generation && state.repos.some(repo => repo.id === item.repo_id) ? `<button class="text-button" data-action="toggle-sync" data-id="${item.repo_id}">${t(state.repos.find(repo => repo.id === item.repo_id).fetch_paused ? "resumeFetch" : "pauseFetch")}</button>` : ""}</div>${item.error ? `<details class="error-details task-error"><summary>${t("details")}</summary><pre>${escape(item.error)}</pre></details>` : ""}`).join("")}</section>`).join("") : empty("check", t("taskEmpty"))}`,
+    `${canPause ? `<p class="drawer-description">${t("taskHint")}</p>` : ""}${cards || empty("check", t("taskEmpty"))}`,
   );
 }
 

@@ -35,6 +35,16 @@ class WebTests(unittest.TestCase):
         self.assertTrue(state.get_json()["instance_id"])
         self.assertFalse(state.get_json()["repos"][0]["pending"])
 
+    def test_workspace_selection_defaults_to_the_sync_interval(self):
+        for interval, fetch_remote in [(0, False), (300, True)]:
+            with self.subTest(interval=interval):
+                self.app.config["SYNC_INTERVAL"] = interval
+                response = self.client.post("/api/workspace", json={"paths": [self.temp]})
+                self.assertEqual(response.status_code, 202)
+                self.assertEqual(response.get_json()["sync_interval"], interval)
+                task = wait_tasks(self.app.extensions["tasks"])[0]
+                self.assertEqual(task["fetch_remote"], fetch_remote)
+
     def test_api_commit_obeys_index_and_returns_failure_state(self):
         repo_id = self.select()
         (self.repo / "app.py").write_text("working tree", encoding="utf-8")

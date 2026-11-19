@@ -68,8 +68,11 @@ assert.equal(
   "An old poll reverted a completed task",
 );
 state.drafts.repo = "Keep draft through server restarts";
-applySnapshot(snapshot("restarted", 0));
+applySnapshot({ ...snapshot("first", 5), sync_interval: 300 });
+assert.equal(state.config.sync_interval, 300);
+applySnapshot({ ...snapshot("restarted", 0), sync_interval: 0 });
 assert.equal(state.instanceId, "restarted");
+assert.equal(state.config.sync_interval, 0, "A restart kept the previous automatic fetch setting");
 assert.equal(
   state.generation,
   0,

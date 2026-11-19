@@ -24,7 +24,7 @@ class TaskRunner:
             return copy.deepcopy([task for task in history if task["status"] == "running"] +
                                  [task for task in history if task["status"] != "running"][:20])
 
-    def start(self, fetch_remote=False, repo_ids=None):
+    def start(self, fetch_remote=False, repo_ids=None, *, ignore_paused=False):
         snapshot = self.workspace.snapshot()
         generation = snapshot["generation"]
         repos = snapshot["repos"]
@@ -37,13 +37,14 @@ class TaskRunner:
                 raise WorkspaceChanged()
             for task in self._tasks.values():
                 if (task["status"] == "running" and task["generation"] == generation
-                        and (task["fetch_remote"] or not fetch_remote)
+                        and (not fetch_remote or (task["fetch_remote"] and task["ignore_paused"] == ignore_paused))
                         and ids.issubset(set(task["repo_ids"]))
                         and not any(item["repo_id"] in ids and (item["status"] in ("error", "paused") or item.get("pause_requested")) for item in task["items"])):
                     return copy.deepcopy(task)
             task_id = uuid4().hex
             task = {"id": task_id, "generation": generation, "status": "running", "revision": 0,
-                    "fetch_remote": fetch_remote, "total": len(ids), "completed": 0, "failed": 0,
+                    "fetch_remote": fetch_remote, "ignore_paused": ignore_paused,
+                    "total": len(ids), "completed": 0, "failed": 0,
                     "started_at": timestamp(), "finished_at": None, "repo_ids": sorted(ids),
                     "items": [{"repo_id": repo["id"], "name": repo["name"], "path": repo["path"], "root": repo["root"], "status": "queued", "error": ""}
                               for repo in repos if repo["id"] in ids]}
@@ -80,13 +81,14 @@ class TaskRunner:
             return any(item["repo_id"] == repo_id and item.get("pause_requested")
                        for item in self._tasks[task_id]["items"])
 
-    def _local(self, task_id, repo_id, generation, fetch_remote):
+    def _local(self, task_id, repo_id, generation, fetch_remote, ignore_paused):
         if self._closed.is_set():
             raise WorkspaceChanged()
         self._item(task_id, repo_id, status="checking")
         repo = self.workspace.refresh(repo_id, generation)
         error = repo.get("message", "") if repo.get("status") == "error" else ""
-        if not error and fetch_remote and (repo.get("fetch_paused") or self._pause_requested(task_id, repo_id)):
+        if not error and fetch_remote and ((repo.get("fetch_paused") and not ignore_paused)
+                                           or self._pause_requested(task_id, repo_id)):
             self._finish(task_id, repo_id, paused=True)
             return False
         if not error and fetch_remote and repo.get("has_remote"):
@@ -95,14 +97,15 @@ class TaskRunner:
         self._finish(task_id, repo_id, error)
         return False
 
-    def _fetch(self, task_id, repo_id, generation):
+    def _fetch(self, task_id, repo_id, generation, ignore_paused):
         if self._closed.is_set():
             raise WorkspaceChanged()
         if self._pause_requested(task_id, repo_id):
             self._finish(task_id, repo_id, paused=True)
             return
-        repo, result = self.workspace.fetch(
-            repo_id, generation, lambda status: self._item(task_id, repo_id, status=status), refresh_first=False)
+        _, result = self.workspace.fetch(
+            repo_id, generation, lambda status: self._item(task_id, repo_id, status=status),
+            refresh_first=False, ignore_paused=ignore_paused)
         error = "" if result["success"] else result.get("stderr") or "Fetch failed."
         self._finish(task_id, repo_id, error if not result.get("paused") else "", paused=result.get("paused", False))
 
@@ -132,11 +135,13 @@ class TaskRunner:
             # Finish local inspection before spending workers on network I/O.
             futures = {}
             for repo_id in task["repo_ids"]:
-                future = self._executor.submit(self._local, task_id, repo_id, task["generation"], task["fetch_remote"])
+                future = self._executor.submit(self._local, task_id, repo_id, task["generation"],
+                                               task["fetch_remote"], task["ignore_paused"])
                 futures[future] = repo_id
             fetch_ids = []
             self._collect(task, futures, fetch_ids)
-            futures = {self._executor.submit(self._fetch, task_id, repo_id, task["generation"]): repo_id
+            futures = {self._executor.submit(self._fetch, task_id, repo_id, task["generation"],
+                                             task["ignore_paused"]): repo_id
                        for repo_id in fetch_ids}
             self._collect(task, futures)
         finally:

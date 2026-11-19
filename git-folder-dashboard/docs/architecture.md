@@ -22,7 +22,7 @@ dashboard/templates/index.html
 2. Derive repository IDs from normalized absolute paths. Re-scans retain identities and known fetch metadata.
 3. Increment the workspace generation. Responses from an earlier generation cannot replace the current workspace.
 4. Start a bounded background task. Inspect all local repositories first, publishing results as they complete.
-5. Fetch configured remotes with the same worker limit. A failed remote contributes an individual failure and does not discard local data.
+5. When remote fetching is requested, fetch configured remotes with the same worker limit. A failed remote contributes an individual failure and local data stays available.
 6. Poll `/api/state` for incremental repositories and task history. The browser polls frequently while jobs are active and less frequently when idle/hidden.
 
 Each repository has a reentrant lock. Local checks and mutations serialize with fetches for that repository; different repositories run concurrently. Read-only diff previews remain available during fetch. Server state is protected separately and contains plain JSON data. Request handlers never use shell command interpolation.
@@ -31,9 +31,9 @@ Each repository has a reentrant lock. Local checks and mutations serialize with 
 
 Repository revisions increase when state is saved. The browser rejects earlier revisions and uses cancellation plus selection tokens for file previews. Refreshes preserve drafts, selected files, and existing diff scroll positions. A successful commit clears only the draft submitted by that operation. Failed writes are not automatically retried.
 
-Periodic workspace fetch runs on the server and is configured with `--sync-interval`. Selecting a stale repository can trigger an individual fetch, and opening a workspace initiates a fetch after local inspection. Fetch never pulls or stages files. Pull is fast-forward only.
+A positive `--sync-interval` enables server-side periodic fetches, initial workspace fetches, and on-selection fetches for repositories with stale remote information. At `0`, local checks and explicit fetch requests remain available. Pull is fast-forward only.
 
-Each repository records its source `root` and `fetch_paused` state. Paused repositories still receive local checks, but every fetch entry point skips network work for them. A pause sets the active fetch's cancellation event without waiting for the repository lock. The Git runner polls that event and terminates the process tree. Cancelled fetches finish as `paused`, not as failures, and preserve the last successful remote timestamp. Resuming permits a new task even while an earlier cancelled task is winding down. The browser stores roots and paused repository paths locally and supplies them before the initial fetch when restoring a workspace.
+Each repository records its source `root` and `fetch_paused` state. With automatic fetch enabled, all fetch entry points skip paused repositories, and local checks still run. At `0`, explicit fetch requests can include repositories with a saved pause. A pause sets the active fetch's cancellation event without waiting for the repository lock. The Git runner polls that event and terminates the process tree. Cancelled fetches finish as `paused` and preserve the last successful remote timestamp. Resuming permits a new task even while an earlier cancelled task is winding down. The browser stores roots and paused repository paths locally and supplies them when restoring a workspace.
 
 The frontend builds separate sorted directory trees for each Git scope. Collapse keys include repository ID, scope, and directory path. Folder bulk actions are restricted to paths in both the requested scope and directory subtree.
 
@@ -55,8 +55,8 @@ All API responses use JSON and `Cache-Control: no-store`, except snapshot downlo
 | Method | Path | Behavior |
 | --- | --- | --- |
 | GET | `/api/config` | Startup settings and version |
-| GET | `/api/state` | Workspace, repository snapshots, recent tasks |
-| POST | `/api/workspace` | Select/discover `paths: string[]`; optional `paused_paths: string[]`, `fetch_remote: boolean` |
+| GET | `/api/state` | Workspace, repository snapshots, recent tasks, and current sync interval |
+| POST | `/api/workspace` | Select/discover `paths: string[]` with optional `paused_paths: string[]` and `fetch_remote: boolean`. By default, fetch when the sync interval is positive. |
 | POST | `/api/workspace/refresh` | Start a local or remote batch check |
 | POST | `/api/select-folder` | Open the server-side folder picker |
 | POST | `/api/repos/{id}/refresh` | Read local status |

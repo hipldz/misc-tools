@@ -162,7 +162,7 @@ class WorkspaceTests(unittest.TestCase):
             checked.append(repo_id)
             return {"status": "clean", "has_remote": True}
 
-        def fetch(repo_id, generation, progress, refresh_first=True):
+        def fetch(repo_id, generation, progress, refresh_first=True, *, ignore_paused=False):
             calls.append(len(checked))
             return {}, {"success": True}
 

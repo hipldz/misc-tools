@@ -69,7 +69,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--port", type=int, default=8765, metavar="PORT",
                         help="Port to bind (1-65535). Default: 8765")
     parser.add_argument("--sync-interval", type=int, default=0,
-                        help="Workspace fetch interval in seconds; 0 disables periodic fetch.")
+                        help="Workspace fetch interval in seconds; 0 disables automatic fetch.")
     parser.add_argument("--git-proxy", default="",
                         help="Optional HTTP proxy used by Git network commands.")
     parser.add_argument("--fetch-workers", type=int, default=3,

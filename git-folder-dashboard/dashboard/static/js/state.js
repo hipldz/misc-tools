@@ -51,9 +51,11 @@ export const state = {
 };
 export const activeRepo = () =>
   state.repos.find((repo) => repo.id === state.activeRepoId);
+export const automaticFetchEnabled = () => state.config.sync_interval > 0;
+export const fetchPaused = (repo) => automaticFetchEnabled() && Boolean(repo?.fetch_paused);
 export const hasError = (repo) =>
   Boolean(
-    (!repo.fetch_paused && repo.fetch_error) || repo.status === "error" || repo.conflicts?.length,
+    (!fetchPaused(repo) && repo.fetch_error) || repo.status === "error" || repo.conflicts?.length,
   );
 export function matchesFilter(repo, filter = state.filter) {
   return (
@@ -108,6 +110,7 @@ export function applySnapshot(data) {
   }
   state.instanceId = data.instance_id || state.instanceId;
   if (data.generation < state.generation) return false;
+  if (data.sync_interval !== undefined) state.config.sync_interval = data.sync_interval;
   const changed = state.generation !== data.generation;
   state.generation = data.generation;
   state.paths = data.paths;

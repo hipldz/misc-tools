@@ -8,7 +8,7 @@ A local workspace for managing multiple Git repositories. See local changes and 
 - Multiple parent folders or individual repositories in one workspace, with source filters and deduplication
 - Collapsible file trees for staged, unstaged, and untracked files; stage or unstage a folder at once
 - Local checks when opening a repository, returning to the window, and every 10 seconds while viewing it
-- Initial local checks followed by bounded background fetches, with per-repository progress and retry
+- Initial local checks and optional background fetches, with per-repository progress and retry
 - Pause an individual repository's fetch, stop its running process, and skip future fetches until resumed
 - Independent local and remote timestamps; failed fetches preserve previous results and display an error
 - Commits respect the index; **Stage all and commit** is a separate, explicit operation
@@ -45,7 +45,7 @@ python app.py --default-path D:\Workspace\Git --default-path E:\Projects --no-op
 | `--host` | `127.0.0.1` | Bind address |
 | `--port` | `8765` | Listen port, from 1 to 65535 |
 | `--default-path` | empty | Initial parent folder or repository; repeat for multiple folders |
-| `--sync-interval` | `0` | Periodic workspace fetch in seconds; `0` disables it |
+| `--sync-interval` | `0` | Workspace fetch interval in seconds. `0` disables automatic fetch |
 | `--fetch-workers` | `3` | Concurrent local checks/fetches, from 1 to 8 |
 | `--git-proxy` | empty | HTTP proxy used by Git |
 | `--base-path` | empty | URL prefix such as `/git` |
@@ -58,11 +58,11 @@ The browser opens automatically on startup. Add `--no-open` to disable it. This 
 
 Use **Manage folders** to add or remove roots without replacing the other folders. Parent folders are scanned one level deep; selecting a Git repository directly includes that repository. Overlapping roots are deduplicated by repository path, and same-name repositories remain separate. The sidebar groups repositories by source and can filter to one root.
 
-Use **Pause fetch** in a repository's toolbar or the task drawer to stop its active fetch and skip it in future batch, periodic, and on-selection fetches. Local checks, staging, and commits stay available. **Resume fetch** enables fetching and starts a new attempt. The browser remembers selected roots and paused repository paths for restoring the workspace after a server restart.
+With automatic fetch enabled, **Pause fetch** in the repository toolbar or task drawer stops the active fetch and skips the repository in later fetches. **Resume fetch** starts a new attempt. The browser remembers paused repository paths for automatic mode. In manual mode, those preferences have no effect on manual fetches.
 
 Changed files appear in separate staged, unstaged, and untracked directory trees. Folder rows expand/collapse and show file counts. The plus/minus on a folder stages/unstages only that subtree within its group, without affecting other groups. The file pane also has expand-all and collapse-all controls.
 
-Periodic synchronization is configured at startup, not through UI settings. Initial workspace loading and manual **Fetch remotes** work independently of the periodic interval. Fetch updates remote references; it does not pull, commit, or alter working-tree files. Pull uses `--ff-only`.
+Set `--sync-interval` to a positive number to fetch when opening a workspace, when selecting a repository with stale remote information, and at the configured interval. The default `0` keeps local checks active and leaves remote fetching to **Fetch** or **Fetch remotes**. Fetch updates remote references. Pull uses `--ff-only`.
 
 The folder picker opens on the machine running the server. Windows uses the native Common Item Dialog and does not need Tk; Linux/macOS use Tk. On a headless/remote server, paste the server-side path instead. Linux folder selection may require `python3-tk`. Git is required separately by the executable too. For external access, place Basic Auth behind HTTPS; the default listener is local.
 
