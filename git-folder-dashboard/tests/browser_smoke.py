@@ -97,6 +97,15 @@ def main():
             expect(page.locator("#repoList")).to_contain_text("api-gateway")
             page.screenshot(path=str(output / "overview.png"), full_page=True)
 
+            sync_filter = page.locator('#repoFilters [data-filter="sync"]')
+            expect(sync_filter).to_have_text("待推送/拉取")
+            sync_filter.click()
+            expect(page.locator(".repo-table tbody tr")).to_have_count(1)
+            expect(page.locator(".repo-table tbody tr")).to_contain_text("design-system")
+            page.locator('.stat-card[data-filter="pull"]').click()
+            expect(sync_filter).not_to_have_class("active")
+            page.locator('#repoFilters [data-filter="all"]').click()
+
             page.locator('#repoList button[data-action="select-repo"]').filter(has_text="git-folder-dashboard").click()
             expect(page.locator("#repoHeader h1")).to_have_text("git-folder-dashboard")
             page.wait_for_function("!document.querySelector('#commitButton').disabled")
@@ -185,13 +194,18 @@ def main():
 
             broken_repo = page.locator('#repoList button[data-action="select-repo"]').filter(has_text="api-gateway")
             fetch_button = page.locator('#repoToolbar [data-action="fetch"]')
+            pull_button = page.locator('#repoToolbar [data-action="pull"]')
             sync_button = page.locator('#repoToolbar [data-action="toggle-sync"]')
             with page.expect_response("**/api/repos/*/refresh"):
                 broken_repo.click()
             repo_id = broken_repo.get_attribute("data-id")
             expect(sync_button).to_have_count(0)
-            expect(fetch_button).to_have_text("抓取")
+            expect(fetch_button).to_have_text("抓取远端")
+            expect(fetch_button.locator("use")).to_have_attribute("href", "#i-fetch")
             expect(fetch_button).to_be_enabled()
+            expect(pull_button).to_have_text("拉取到本地")
+            expect(pull_button.locator("use")).to_have_attribute("href", "#i-down")
+            expect(pull_button).to_be_disabled()
             expect(page.locator("#repoHeader")).not_to_contain_text("已暂停抓取")
             expect(page.locator("#repoNotice")).to_be_hidden()
             assert not fetch_requests, "Repository selection requested a fetch in manual mode"
@@ -281,6 +295,11 @@ def main():
             page.locator("#languageButton").click()
             expect(page.locator("#changesHeading")).to_contain_text("Changes")
             page.set_viewport_size({"width": 320, "height": 740})
+            expect(sync_filter).to_have_text("To push / pull")
+            expect(fetch_button).to_have_text("Fetch remote")
+            expect(pull_button).to_have_text("Pull into branch")
+            expect(fetch_button.locator("svg")).to_be_visible()
+            expect(pull_button.locator("svg")).to_be_visible()
             page.locator('#repoToolbar summary[aria-label="More actions"]').click()
             for action in ("export", "import"):
                 snapshot_action = page.locator(f'#repoToolbar [data-action="{action}"]')

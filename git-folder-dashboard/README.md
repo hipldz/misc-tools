@@ -62,7 +62,7 @@ With automatic fetch enabled, **Pause fetch** in the repository toolbar or task 
 
 Changed files appear in separate staged, unstaged, and untracked directory trees. Folder rows expand/collapse and show file counts. The plus/minus on a folder stages/unstages only that subtree within its group, without affecting other groups. The file pane also has expand-all and collapse-all controls.
 
-Set `--sync-interval` to a positive number to fetch when opening a workspace, when selecting a repository with stale remote information, and at the configured interval. The default `0` keeps local checks active and leaves remote fetching to **Fetch** or **Fetch remotes**. Fetch updates remote references. Pull uses `--ff-only`.
+Set `--sync-interval` to a positive number to fetch when opening a workspace, when selecting a repository with stale remote information, and at the configured interval. The default `0` keeps local checks active and leaves remote fetching to **Fetch remote** or **Fetch all remotes**. Fetch updates remote-tracking references. **Pull into branch** uses `--ff-only` to update the current branch with upstream commits.
 
 The folder picker opens on the machine running the server. Windows uses the native Common Item Dialog and does not need Tk; Linux/macOS use Tk. On a headless/remote server, paste the server-side path instead. Linux folder selection may require `python3-tk`. Git is required separately by the executable too. For external access, place Basic Auth behind HTTPS; the default listener is local.
 

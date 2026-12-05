@@ -1121,6 +1121,11 @@ h1 {
   align-items: center;
   gap: inherit;
 }
+.pull-button:enabled {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
 .repository-body {
   display: grid;
   grid-template-columns: clamp(290px, 29vw, 408px) minmax(0, 1fr);
@@ -2359,6 +2364,11 @@ h1 {
   }
   .repo-toolbar .button .icon {
     display: none;
+  }
+  .repo-toolbar :is([data-action="fetch"], .pull-button) .icon {
+    display: block;
+    width: 13px;
+    height: 13px;
   }
   .branch-select select {
     max-width: 150px;

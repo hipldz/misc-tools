@@ -106,7 +106,7 @@ function renderChrome() {
   title($("rootFilter"), t("allFolders"));
   $("rootFilter").parentElement.hidden = state.paths.length < 2;
   patch("refreshAll", `${icon("refresh")}<span>${t("refreshAll")}</span>`);
-  patch("fetchAll", `${icon("down")}<span>${t("fetchAll")}</span>`);
+  patch("fetchAll", `${icon("fetch")}<span>${t("fetchAll")}</span>`);
   title($("refreshAll"), t("refreshAll"));
   title($("fetchAll"), t("fetchAll"));
   $("refreshAll").disabled = !state.paths.length || state.workspaceBusy;
@@ -140,7 +140,7 @@ function renderChrome() {
     ["all", "modified", "sync", "error"]
       .map(
         (filter) =>
-          `<button data-action="filter" data-filter="${filter}" class="${state.filter === filter || (filter === "sync" && ["push", "pull"].includes(state.filter)) ? "active" : ""}" aria-pressed="${state.filter === filter}">${t(filter)}</button>`,
+          `<button data-action="filter" data-filter="${filter}" class="${state.filter === filter ? "active" : ""}" aria-pressed="${state.filter === filter}">${t(filter)}</button>`,
       )
       .join(""),
   );
@@ -326,7 +326,7 @@ function renderRepo() {
     </div>
     <div class="freshness">
       <span>${icon("clock")}${t("localTime", { time: relativeTime(repo.checked_at) })}</span>
-      ${showFetchTime ? `<span class="${remoteStale(repo) ? "text-warning" : ""}">${icon("down")}${t("remoteChecked", { time: relativeTime(repo.fetched_at) })}${remoteStale(repo) ? ` · ${t("remoteStale")}` : ""}</span>` : ""}
+      ${showFetchTime ? `<span class="${remoteStale(repo) ? "text-warning" : ""}">${icon("fetch")}${t("remoteChecked", { time: relativeTime(repo.fetched_at) })}${remoteStale(repo) ? ` · ${t("remoteStale")}` : ""}</span>` : ""}
       ${busy || job ? `<span class="task-label">${icon("refresh", "spin")}${busy ? t("processing", { action: t(busyAction) }) : t(job.status)}</span>` : ""}
     </div>`,
   );
@@ -372,10 +372,10 @@ function renderRepo() {
     <div class="repo-toolbar-actions">
       <button class="button subtle" data-action="refresh" ${locked ? "disabled" : ""}>${icon("refresh")}${t("refresh")}</button>
       <div class="repo-fetch-actions">
-        ${automaticFetchEnabled() ? `<button class="button ${paused ? "resume-button" : "subtle"}" data-action="toggle-sync" data-id="${repo.id}" aria-pressed="${paused}">${icon(paused ? "refresh" : "pause")}${t(paused ? "resumeFetch" : "pauseFetch")}</button>` : ""}
-        <button class="button" data-action="fetch" ${locked || paused || !repo.has_remote ? "disabled" : ""} title="${!repo.has_remote ? t("noRemote") : t("fetch")}">${icon("down")}${t("fetch")}</button>
+        ${automaticFetchEnabled() ? `<button class="button ${paused ? "resume-button" : "subtle"}" data-action="toggle-sync" data-id="${repo.id}" aria-pressed="${paused}">${icon(paused ? "play" : "pause")}${t(paused ? "resumeFetch" : "pauseFetch")}</button>` : ""}
+        <button class="button" data-action="fetch" ${locked || paused || !repo.has_remote ? "disabled" : ""} title="${t(repo.has_remote ? "fetchHint" : "noRemote")}">${icon("fetch")}${t("fetch")}</button>
       </div>
-      <button class="button" data-action="pull" ${locked || !repo.has_upstream ? "disabled" : ""} title="${!repo.has_upstream ? t("noUpstreamHint") : t("pull")}">${icon("down")}${t("pull")}${repo.behind ? `<span class="button-count">${repo.behind}</span>` : ""}</button>
+      <button class="button pull-button" data-action="pull" ${locked || !repo.has_upstream ? "disabled" : ""} title="${t(repo.has_upstream ? "pullHint" : "noUpstreamHint")}">${icon("down")}${t("pullButton")}${repo.behind ? `<span class="button-count">${repo.behind}</span>` : ""}</button>
       <button class="button primary" data-action="push" ${locked || !repo.has_upstream ? "disabled" : ""} title="${!repo.has_upstream ? t("noUpstreamHint") : `${t("push")} → ${escape(repo.upstream)}`}">${icon("up")}${t("push")}${repo.ahead ? `<span class="button-count">${repo.ahead}</span>` : ""}</button>
       <details class="menu">
         <summary class="icon-button" aria-label="${t("more")}" title="${t("more")}">${icon("more")}</summary>
